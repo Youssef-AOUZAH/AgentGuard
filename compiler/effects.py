@@ -36,7 +36,7 @@ from collections.abc import Iterable
 from pathlib import PurePosixPath
 
 from compiler.knowledge import TABLE, AtHome, InRepo, OnPath, OnTarget, Run, Want, unknown
-from compiler.resolve import Field, ResolvedCommand, ResolvedScript, Unresolved
+from compiler.resolve import Field, ResolvedCommand, ResolvedScript, Unresolved, drive_reading
 from compiler.syntax import Node, PartKind, RedirectOp
 from compiler.types import Bounded, Effect, EffectKind, Known, Program, SessionState, Unknown, Variable
 
@@ -210,7 +210,11 @@ def _absolute(text: str, cwds: Cwds) -> list[PurePosixPath] | Unknown:
         return [normalise(PurePosixPath("/"), text)]
     if isinstance(cwds, Unknown):
         return Unknown(f"a relative path with an unknown working directory: {cwds.reason}")
-    return [normalise(cwd, text) for cwd in cwds]
+    paths = [normalise(cwd, text) for cwd in cwds]
+    drive = drive_reading(text)  # `C:/x` is absolute in Git Bash and relative elsewhere: keep both
+    if drive is not None:
+        paths.append(normalise(PurePosixPath("/"), drive))
+    return paths
 
 
 def normalise(base: PurePosixPath, text: str) -> PurePosixPath:
