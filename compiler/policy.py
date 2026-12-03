@@ -37,6 +37,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import IntEnum
 from fnmatch import fnmatchcase
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 from compiler.policy_syntax import (
@@ -131,6 +132,10 @@ class _Pattern:
         # The pattern is rooted below the directory; anything it matches is inside.
         return self.base.is_relative_to(directory)
 
+    def components(self) -> tuple[str, ...]:
+        """The pattern from the root, one entry per path level; `**/` starts with `**`."""
+        return (("**",) if self.base is None else self.base.parts[1:]) + self.parts
+
     def covers(self, directory: PurePosixPath) -> bool:
         """Does this pattern match `directory` and everything under it?"""
         if self.base is None or not directory.is_relative_to(self.base):
@@ -162,6 +167,70 @@ def _covers(pattern: tuple[str, ...], directory: tuple[str, ...]) -> bool:
     if not pattern or not directory or pattern[0] == "**":
         return False
     return fnmatchcase(directory[0], pattern[0]) and _covers(pattern[1:], directory[1:])
+
+
+# --------------------------------------------------------------------------- glob targets
+#
+# A `Bounded` effect with a pattern names its paths by a bash glob: `.en?` under the workspace.
+# Matching that against a policy pattern is pattern against pattern, one path level at a time,
+# where `**` on either side stands for any number of levels. bash's own rule matters here: a glob
+# component that does not start with `.` never matches a name that does, so `*` cannot reach
+# `.git` or `.env` (`globskipdots` and `dotglob` are off, and the resolver refuses globs after
+# `shopt`). `**` in an effect pattern comes from our own analysis (a recursive operand, `find
+# {}`), not from bash, so it reaches dotfiles too.
+
+_GLOB = frozenset("*?[")
+
+
+def _glob_target(effect: Effect) -> tuple[str, ...] | None:
+    """The effect's paths as one pattern from the root, or None when it has no pattern."""
+    resolution = effect.resolution
+    if not isinstance(resolution, Bounded) or resolution.pattern is None:
+        return None
+    assert isinstance(effect.target, PurePosixPath)
+    return effect.target.parts[1:] + resolution.pattern
+
+
+def _level_may_meet(policy: str, glob: str) -> bool:
+    """Can one name match both the policy's component and the effect's glob component?"""
+    glob_is_literal = not (_GLOB & set(glob))
+    if glob_is_literal:
+        return fnmatchcase(glob, policy)
+    if policy.startswith(".") and not glob.startswith("."):
+        return False  # bash: the glob cannot match a leading dot
+    if not (_GLOB & set(policy)):
+        return fnmatchcase(policy, glob)
+    return True  # two patterns: assume they may meet
+
+
+@lru_cache(maxsize=4096)
+def _may_meet(policy: tuple[str, ...], glob: tuple[str, ...]) -> bool:
+    """Is there a path matching both the policy pattern and the effect's glob?"""
+    if not policy and not glob:
+        return True
+    if policy and policy[0] == "**":
+        return _may_meet(policy[1:], glob) or (bool(glob) and _may_meet(policy, glob[1:]))
+    if glob and glob[0] == "**":
+        return _may_meet(policy, glob[1:]) or (bool(policy) and _may_meet(policy[1:], glob))
+    if not policy or not glob:
+        return False
+    return _level_may_meet(policy[0], glob[0]) and _may_meet(policy[1:], glob[1:])
+
+
+def _contains(policy: tuple[str, ...], glob: tuple[str, ...]) -> bool:
+    """Does every path matching the effect's glob match the policy pattern? Only the shape that
+    zones and lists use is recognised: literal levels (or `*`) then a final `**`. Anything else is
+    no, which errs towards *maybe*."""
+    if not policy or policy[-1] != "**":
+        return False
+    prefix = policy[:-1]
+    if len(glob) < len(prefix) or "**" in glob[: len(prefix)]:
+        return False
+    for level, name in zip(prefix, glob, strict=False):
+        if level == "*" or (not (_GLOB & set(name)) and fnmatchcase(name, level)):
+            continue
+        return False
+    return True
 
 
 def bind(pattern: PathPattern, state: SessionState) -> _Pattern:
@@ -206,6 +275,23 @@ class _Zones:
             return None
         if isinstance(effect.resolution, Known):
             return frozenset({self.of(target)})
+        glob = _glob_target(effect)
+        if glob is not None:
+            # A glob names its paths, so every zone pattern counts against the levels it names,
+            # anywhere-patterns included, as for a known path: `cat .en?` is a read of a secret.
+            # What a trailing `**` adds is a sweep, not a name: for a write, append or delete it is
+            # held only against anchored patterns, as for any bounded target (docs/decisions.md,
+            # "anywhere-patterns count for a bounded target only when it is read"), so
+            # `rm -rf build/*` is not a delete of every `.env` below `build`.
+            named = glob[:-1] if glob[-1] == "**" and effect.kind is not EffectKind.READ else glob
+            out = set()
+            for zone, patterns in self.patterns.items():
+                if any(_may_meet(p.components(), named if p.base is None else glob) for p in patterns):
+                    out.add(zone)
+                if any(_contains(p.components(), glob) for p in patterns):
+                    return frozenset(out)
+            out.add(Zone.OUTSIDE)
+            return frozenset(out)
         anywhere = effect.kind is EffectKind.READ
         out: set[Zone] = set()
         for zone, patterns in self.patterns.items():
@@ -363,8 +449,10 @@ def _all(values: Iterable[Tri]) -> Tri:
 def _state_of(effect: Effect) -> TargetState:
     if isinstance(effect.resolution, Unknown):
         return TargetState.UNKNOWN
-    if isinstance(effect.resolution, Bounded):
+    if isinstance(effect.resolution, Bounded) and effect.resolution.pattern is None:
         return TargetState.BOUNDED
+    # A glob names the paths it may touch by pattern, so for `target known` / `target bounded`
+    # it is known, like a path written out: `cat .en?` is a read by name, not a sweep.
     return TargetState.KNOWN
 
 
@@ -376,6 +464,11 @@ def _target_in(effect: Effect, patterns: list[_Pattern]) -> Tri:
         return Tri.NO
     if isinstance(effect.resolution, Known):
         return Tri.of(any(p.matches(target) for p in patterns))
+    glob = _glob_target(effect)
+    if glob is not None:
+        if any(_contains(p.components(), glob) for p in patterns):
+            return Tri.YES
+        return Tri.MAYBE if any(_may_meet(p.components(), glob) for p in patterns) else Tri.NO
     if any(p.covers(target) for p in patterns):
         return Tri.YES
     return Tri.MAYBE if any(p.intersects(target) for p in patterns) else Tri.NO

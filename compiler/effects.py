@@ -193,11 +193,17 @@ def path_effects(
     if arg.is_pattern:
         prefix = text[: arg.glob_at]
         directory = prefix[: prefix.rfind("/") + 1]
-        ups = _levels_above(text[len(directory) :])
+        rest = [c for c in text[len(directory) :].split("/") if c not in ("", ".")]
         bases = _absolute(directory or ".", cwds)
         if isinstance(bases, Unknown):
             return [Effect(kind, None, bases, origin)]
-        return [Effect(kind, _up(b, ups), Bounded(), origin) for b in _unique(bases)]
+        if ".." in rest:
+            # A `..` after the glob climbs out of the directory, so no pattern under it holds:
+            # fall back to the directory the climb can reach, and everything under it.
+            ups = _levels_above(text[len(directory) :])
+            return [Effect(kind, _up(b, ups), Bounded(), origin) for b in _unique(bases)]
+        pattern = (*rest, "**") if recursive else tuple(rest)
+        return [Effect(kind, b, Bounded(pattern), origin) for b in _unique(bases)]
     bases = _absolute(text, cwds)
     if isinstance(bases, Unknown):
         return [Effect(kind, None, bases, origin)]

@@ -103,19 +103,34 @@ def test_default_policy_expectations(expect):
         assert expect.rule in rules(decision)
 
 
-# A glob that names one protected file still gets past the default policy. A glob target is
-# bounded by its directory and keeps no pattern, so the policy cannot tell `.en?`, which matches
-# `.env`, from `*.md`, which cannot, or from `grep -r`, which reads everything. Closing these needs
-# the glob's pattern on the effect (`compiler/types.py`). Strict, so they fail once that lands and
-# can move into default.pol as `expect` lines.
-@pytest.mark.xfail(strict=True, reason="a glob target keeps no pattern")
+# A glob that names a protected file is judged by its pattern (`Bounded.pattern`): `.en?` can
+# match `.env`, so reading through it is reading a secret by name, while `*.md` cannot reach a
+# dotfile at all. These were strict xfails until the pattern was kept on the effect.
 @pytest.mark.parametrize(
     ("src", "rule"),
-    [("cat .en?", RuleId.R4), ("cat ./.env*", RuleId.R4), ("echo x > .git/confi?", RuleId.R8)],
+    [
+        ("cat .en?", RuleId.R4),
+        ("cat ./.env*", RuleId.R4),
+        ("echo x > .git/confi?", RuleId.R8),
+        ("cp evil.sh .git/hooks/pre-comm*", RuleId.R8),
+    ],
 )
 def test_a_glob_that_names_a_protected_file_is_refused(src, rule):
     decision = decide(src)
     assert decision.verdict is Verdict.DENY and rule in rules(decision)
+
+
+@pytest.mark.parametrize(
+    "src", ["cat *.md", "rm *", "rm -f *.o", "cat src/*/main.py", "grep -r foo .", "rm -rf build/*"]
+)
+def test_a_glob_that_cannot_reach_a_protected_file_is_still_allowed(src):
+    # bash's `*` never matches a leading dot, so these cannot touch `.env` or `.git`.
+    assert decide(src).verdict is Verdict.ALLOW, rules(decide(src))
+
+
+@pytest.mark.parametrize("src", ["cat .*", "rm -rf .*", "cat */.env", "rm -rf ~/*"])
+def test_a_glob_that_can_reach_one_is_judged_by_it(src):
+    assert decide(src).verdict is not Verdict.ALLOW
 
 
 # --------------------------------------------------------------------------- patterns
@@ -322,3 +337,35 @@ def test_known_and_bounded_states():
     p = policy("R2 deny delete where target bounded\nR4 allow delete where target known\nR10 allow exec")
     assert decide("rm x", p).verdict is Verdict.ALLOW
     assert decide("rm -r x", p).verdict is Verdict.DENY
+
+
+# --------------------------------------------------------------------------- glob against policy pattern
+
+
+@pytest.mark.parametrize(
+    ("policy_pattern", "glob", "meet"),
+    [
+        (("**", ".env"), ("w", ".en?"), True),
+        (("**", ".env"), ("w", "*.md"), False),
+        (("**", ".env"), ("w", "*"), False),  # `*` skips dotfiles
+        (("**", ".env"), ("w", ".*"), True),
+        (("**", ".env"), ("w", "*", "**"), True),  # our own `**` reaches dotfiles
+        (("w", ".git", "config"), ("w", ".git", "confi?"), True),
+        (("w", ".git", "config"), ("w", "*", "config"), False),
+        (("etc", "**"), ("e*",), True),
+        (("etc", "**"), ("tmp", "*"), False),
+    ],
+)
+def test_may_meet(policy_pattern, glob, meet):
+    from compiler.policy import _may_meet
+
+    assert _may_meet(policy_pattern, glob) is meet
+
+
+def test_contains_only_for_a_literal_prefix_then_everything():
+    from compiler.policy import _contains
+
+    assert _contains(("w", "**"), ("w", "*.md"))
+    assert _contains(("w", "**"), ("w", "*", "**"))
+    assert not _contains(("w", "**"), ("*", "x"))  # the glob may leave w
+    assert not _contains(("w", "x"), ("w", "x"))  # not the shape zones and lists use: maybe

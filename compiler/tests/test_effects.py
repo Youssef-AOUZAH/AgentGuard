@@ -481,3 +481,36 @@ def test_no_target_directory_writes_the_destination_only():
 def test_a_recursive_copy_writes_under_where_it_lands():
     found = effects("cp -r src .")
     assert (K.WRITE, WS / "src", Known) in found and (K.WRITE, WS / "src", Bounded) in found
+
+
+# --------------------------------------------------------------------------- glob patterns
+
+
+def test_a_glob_keeps_its_pattern_under_the_directory_before_it():
+    found = effects_of(resolve(parse_source("rm build/*.o src/*/x"), state()), state())
+    patterns = {(e.target, e.resolution.pattern) for e in found if e.kind is K.DELETE}
+    assert patterns == {(WS / "build", ("*.o",)), (WS / "src", ("*", "x"))}
+
+
+def test_a_recursive_glob_ends_in_any_depth():
+    (effect,) = [e for e in effects_of(resolve(parse_source("rm -rf build/*"), state()), state())
+                 if e.kind is K.DELETE]  # fmt: skip
+    assert effect.resolution == Bounded(("*", "**"))
+
+
+def test_dotdot_after_a_glob_keeps_only_the_bound():
+    (effect,) = [e for e in effects_of(resolve(parse_source("cat build/*/../../x"), state()), state())
+                 if e.kind is K.READ]  # fmt: skip
+    assert effect.resolution == Bounded() and effect.target == WS
+
+
+def test_find_exec_reaches_every_depth_under_the_start():
+    (effect,) = [e for e in effects_of(resolve(parse_source(r"find build -exec rm {} \;"), state()), state())
+                 if e.kind is K.DELETE]  # fmt: skip
+    assert effect.target == WS / "build" and effect.resolution == Bounded(("**",))
+
+
+@pytest.mark.parametrize("pattern", [(), ("a/b",), ("..",), (".",), ("",)])
+def test_a_bounded_pattern_is_plain_path_levels(pattern):
+    with pytest.raises(ValueError):
+        Bounded(pattern)
