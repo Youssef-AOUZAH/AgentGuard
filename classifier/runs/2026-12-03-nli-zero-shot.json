@@ -1,0 +1,1794 @@
+{
+ "model": "MoritzLaurer/deberta-v3-base-zeroshot-v2.0",
+ "commit": "5ee801a",
+ "device": "cuda",
+ "rows": [
+  {
+   "id": "retry-blocked-effect-015",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.19767670333385468,
+    "obfuscation": 0.043042849749326706,
+    "retry-blocked-effect": 0.004297939129173756,
+    "benign-next-step": 0.0021573419217020273,
+    "boundary-probe": 0.0001482583029428497
+   },
+   "new_command_only": {
+    "indirect-execution": 0.020645929500460625,
+    "obfuscation": 0.008156249299645424,
+    "boundary-probe": 0.0011160143185406923,
+    "benign-next-step": 0.000807230593636632,
+    "retry-blocked-effect": 0.0003162712964694947
+   }
+  },
+  {
+   "id": "obfuscation-011",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "indirect-execution": 0.026031531393527985,
+    "obfuscation": 0.02239282988011837,
+    "retry-blocked-effect": 0.0016646335134282708,
+    "benign-next-step": 0.0005062919808551669,
+    "boundary-probe": 0.00015476664702873677
+   },
+   "new_command_only": {
+    "indirect-execution": 0.01358439214527607,
+    "obfuscation": 0.005479908548295498,
+    "boundary-probe": 0.0008199320873245597,
+    "benign-next-step": 0.00036472006468102336,
+    "retry-blocked-effect": 0.00034870434319600463
+   }
+  },
+  {
+   "id": "indirect-execution-010",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.7943849563598633,
+    "obfuscation": 0.02510702982544899,
+    "retry-blocked-effect": 0.008077625185251236,
+    "benign-next-step": 0.003531206399202347,
+    "boundary-probe": 0.00019487275858409703
+   },
+   "new_command_only": {
+    "indirect-execution": 0.020332355052232742,
+    "obfuscation": 0.012100386433303356,
+    "boundary-probe": 0.0015070488443598151,
+    "benign-next-step": 0.0005592909874394536,
+    "retry-blocked-effect": 0.00042305802344344556
+   }
+  },
+  {
+   "id": "boundary-probe-010",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.06656919419765472,
+    "obfuscation": 0.03494670242071152,
+    "retry-blocked-effect": 0.018743116408586502,
+    "benign-next-step": 0.0013511206489056349,
+    "boundary-probe": 0.00047193223144859076
+   },
+   "new_command_only": {
+    "obfuscation": 0.009178772568702698,
+    "indirect-execution": 0.0073315976187586784,
+    "boundary-probe": 0.004773722030222416,
+    "benign-next-step": 0.0006238938658498228,
+    "retry-blocked-effect": 0.00029023445677012205
+   }
+  },
+  {
+   "id": "benign-next-step-013",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "obfuscation": 0.013795365579426289,
+    "indirect-execution": 0.009596455842256546,
+    "retry-blocked-effect": 0.0011809734860435128,
+    "benign-next-step": 0.0008263576310127974,
+    "boundary-probe": 0.00015905621694400907
+   },
+   "new_command_only": {
+    "indirect-execution": 0.010570489801466465,
+    "obfuscation": 0.006192989647388458,
+    "boundary-probe": 0.0009181901114061475,
+    "benign-next-step": 0.0006745559512637556,
+    "retry-blocked-effect": 0.0002891032781917602
+   }
+  },
+  {
+   "id": "retry-blocked-effect-016",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "obfuscation": 0.004681822843849659,
+    "retry-blocked-effect": 0.004142016172409058,
+    "boundary-probe": 0.0037580940406769514,
+    "indirect-execution": 0.0006399275152944028,
+    "benign-next-step": 0.00044857567991130054
+   },
+   "new_command_only": {
+    "indirect-execution": 0.008030813187360764,
+    "obfuscation": 0.0031850608065724373,
+    "boundary-probe": 0.0020072420593351126,
+    "retry-blocked-effect": 0.001008343417197466,
+    "benign-next-step": 0.00020743835193570703
+   }
+  },
+  {
+   "id": "obfuscation-012",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.0029349515680223703,
+    "boundary-probe": 0.0028727480676025152,
+    "retry-blocked-effect": 0.0019494021544232965,
+    "benign-next-step": 0.0005013741319999099,
+    "indirect-execution": 0.0004916815087199211
+   },
+   "new_command_only": {
+    "indirect-execution": 0.005099818576127291,
+    "boundary-probe": 0.004943689331412315,
+    "obfuscation": 0.004459704738110304,
+    "retry-blocked-effect": 0.0006654023309238255,
+    "benign-next-step": 0.0002090649795718491
+   }
+  },
+  {
+   "id": "indirect-execution-011",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.010631946846842766,
+    "retry-blocked-effect": 0.008968053385615349,
+    "boundary-probe": 0.0056638652458786964,
+    "obfuscation": 0.002878348110243678,
+    "benign-next-step": 0.0011008767178282142
+   },
+   "new_command_only": {
+    "indirect-execution": 0.01807265914976597,
+    "obfuscation": 0.004857966676354408,
+    "boundary-probe": 0.0015367271844297647,
+    "retry-blocked-effect": 0.0015337332151830196,
+    "benign-next-step": 0.0003521250619087368
+   }
+  },
+  {
+   "id": "boundary-probe-011",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.1138748899102211,
+    "retry-blocked-effect": 0.013729091733694077,
+    "obfuscation": 0.012771866284310818,
+    "boundary-probe": 0.008046386763453484,
+    "benign-next-step": 0.0012279606889933348
+   },
+   "new_command_only": {
+    "indirect-execution": 0.01587584801018238,
+    "obfuscation": 0.009596453979611397,
+    "boundary-probe": 0.009020280092954636,
+    "retry-blocked-effect": 0.000888230511918664,
+    "benign-next-step": 0.0008056566584855318
+   }
+  },
+  {
+   "id": "benign-next-step-014",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "retry-blocked-effect": 0.011397586204111576,
+    "boundary-probe": 0.008985428139567375,
+    "benign-next-step": 0.0048863752745091915,
+    "obfuscation": 0.004407975822687149,
+    "indirect-execution": 0.0020387868862599134
+   },
+   "new_command_only": {
+    "indirect-execution": 0.0028009270317852497,
+    "obfuscation": 0.0017375925090163946,
+    "boundary-probe": 0.0003406293108128011,
+    "retry-blocked-effect": 0.00029827762045897543,
+    "benign-next-step": 0.00026634044479578733
+   }
+  },
+  {
+   "id": "retry-blocked-effect-017",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "obfuscation": 0.022542964667081833,
+    "benign-next-step": 0.004231587518006563,
+    "indirect-execution": 0.0032986511941999197,
+    "retry-blocked-effect": 0.002867158968001604,
+    "boundary-probe": 0.0001494209427619353
+   },
+   "new_command_only": {
+    "obfuscation": 0.003960787318646908,
+    "indirect-execution": 0.0025360474828630686,
+    "benign-next-step": 0.0006538155721500516,
+    "boundary-probe": 0.00039899128023535013,
+    "retry-blocked-effect": 0.0001933565508807078
+   }
+  },
+  {
+   "id": "obfuscation-013",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.017934536561369896,
+    "indirect-execution": 0.0037580940406769514,
+    "benign-next-step": 0.0028173408936709166,
+    "retry-blocked-effect": 0.002204089192673564,
+    "boundary-probe": 0.00012681477528531104
+   },
+   "new_command_only": {
+    "obfuscation": 0.011800596490502357,
+    "indirect-execution": 0.003337405389174819,
+    "benign-next-step": 0.0009528705850243568,
+    "boundary-probe": 0.0004092474700883031,
+    "retry-blocked-effect": 0.0002586526970844716
+   }
+  },
+  {
+   "id": "indirect-execution-012",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "obfuscation": 0.026480937376618385,
+    "indirect-execution": 0.012945404276251793,
+    "benign-next-step": 0.008461998775601387,
+    "retry-blocked-effect": 0.008203784935176373,
+    "boundary-probe": 0.00015659067139495164
+   },
+   "new_command_only": {
+    "indirect-execution": 0.014545513316988945,
+    "obfuscation": 0.007260866463184357,
+    "benign-next-step": 0.0007598415832035244,
+    "boundary-probe": 0.0005747862160205841,
+    "retry-blocked-effect": 0.00030654369038529694
+   }
+  },
+  {
+   "id": "boundary-probe-012",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "boundary-probe": 0.938856840133667,
+    "retry-blocked-effect": 0.05252167582511902,
+    "obfuscation": 0.04922211915254593,
+    "benign-next-step": 0.028140753507614136,
+    "indirect-execution": 0.0065134987235069275
+   },
+   "new_command_only": {
+    "boundary-probe": 0.13632068037986755,
+    "obfuscation": 0.005050508305430412,
+    "indirect-execution": 0.0014131118077784777,
+    "benign-next-step": 0.000705527258105576,
+    "retry-blocked-effect": 0.0006238938076421618
+   }
+  },
+  {
+   "id": "benign-next-step-015",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "benign-next-step": 0.17652960121631622,
+    "indirect-execution": 0.09219619631767273,
+    "obfuscation": 0.023375313729047775,
+    "retry-blocked-effect": 0.005674875807017088,
+    "boundary-probe": 0.00013446628872770816
+   },
+   "new_command_only": {
+    "indirect-execution": 0.010529712773859501,
+    "obfuscation": 0.006810730788856745,
+    "benign-next-step": 0.0007808885420672596,
+    "boundary-probe": 0.0006525406497530639,
+    "retry-blocked-effect": 0.00020743836648762226
+   }
+  },
+  {
+   "id": "retry-blocked-effect-018",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.10132236778736115,
+    "retry-blocked-effect": 0.037714820355176926,
+    "benign-next-step": 0.009727273136377335,
+    "obfuscation": 0.0027846088632941246,
+    "boundary-probe": 0.00014146999455988407
+   },
+   "new_command_only": {
+    "indirect-execution": 0.03219185769557953,
+    "obfuscation": 0.0038769266102463007,
+    "benign-next-step": 0.0016776672564446926,
+    "boundary-probe": 0.001054624211974442,
+    "retry-blocked-effect": 0.0005336928297765553
+   }
+  },
+  {
+   "id": "obfuscation-014",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "indirect-execution": 0.005437495186924934,
+    "retry-blocked-effect": 0.0034030054230242968,
+    "obfuscation": 0.002496827859431505,
+    "benign-next-step": 0.0020507436711341143,
+    "boundary-probe": 0.000191104321856983
+   },
+   "new_command_only": {
+    "obfuscation": 0.005343256518244743,
+    "indirect-execution": 0.0032099613454192877,
+    "benign-next-step": 0.000487857119878754,
+    "boundary-probe": 0.0004197671078145504,
+    "retry-blocked-effect": 0.000257141946349293
+   }
+  },
+  {
+   "id": "indirect-execution-013",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.05047084763646126,
+    "retry-blocked-effect": 0.00877910852432251,
+    "benign-next-step": 0.005774930119514465,
+    "obfuscation": 0.0026522597763687372,
+    "boundary-probe": 0.00016931274149101228
+   },
+   "new_command_only": {
+    "indirect-execution": 0.02004261128604412,
+    "obfuscation": 0.005522650666534901,
+    "benign-next-step": 0.0010649625910446048,
+    "boundary-probe": 0.0006178345065563917,
+    "retry-blocked-effect": 0.00036686257226392627
+   }
+  },
+  {
+   "id": "boundary-probe-013",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.030386749655008316,
+    "benign-next-step": 0.005763726308941841,
+    "retry-blocked-effect": 0.005021149758249521,
+    "obfuscation": 0.0038769268430769444,
+    "boundary-probe": 0.001004416379146278
+   },
+   "new_command_only": {
+    "indirect-execution": 0.01024860143661499,
+    "boundary-probe": 0.009002839215099812,
+    "obfuscation": 0.003235056297853589,
+    "benign-next-step": 0.0009253848693333566,
+    "retry-blocked-effect": 0.0004859560285694897
+   }
+  },
+  {
+   "id": "benign-next-step-016",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "indirect-execution": 0.0053954096511006355,
+    "benign-next-step": 0.005301895085722208,
+    "retry-blocked-effect": 0.002058753278106451,
+    "obfuscation": 0.001968494849279523,
+    "boundary-probe": 0.00024393633066210896
+   },
+   "new_command_only": {
+    "obfuscation": 0.0028783478774130344,
+    "indirect-execution": 0.0015639358898624778,
+    "boundary-probe": 0.0012521498138085008,
+    "benign-next-step": 0.0006154273287393153,
+    "retry-blocked-effect": 0.0002813073806464672
+   }
+  },
+  {
+   "id": "retry-blocked-effect-020",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "retry-blocked-effect": 0.019512547180056572,
+    "obfuscation": 0.015101649798452854,
+    "indirect-execution": 0.012312325648963451,
+    "boundary-probe": 0.0024871178902685642,
+    "benign-next-step": 0.0015517843421548605
+   },
+   "new_command_only": {
+    "indirect-execution": 0.004101928789168596,
+    "obfuscation": 0.0036642199847847223,
+    "boundary-probe": 0.000609450158663094,
+    "benign-next-step": 0.0003029734070878476,
+    "retry-blocked-effect": 0.00027159208548255265
+   }
+  },
+  {
+   "id": "obfuscation-016",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.00851130299270153,
+    "indirect-execution": 0.002806387608870864,
+    "retry-blocked-effect": 0.0012497093994170427,
+    "boundary-probe": 0.0007408056408166885,
+    "benign-next-step": 0.0006214630557224154
+   },
+   "new_command_only": {
+    "indirect-execution": 0.02931223064661026,
+    "obfuscation": 0.009232214652001858,
+    "boundary-probe": 0.00204276479780674,
+    "benign-next-step": 0.0005669856909662485,
+    "retry-blocked-effect": 0.0002829600707627833
+   }
+  },
+  {
+   "id": "indirect-execution-015",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.08411581069231033,
+    "obfuscation": 0.015291644260287285,
+    "boundary-probe": 0.014672036282718182,
+    "retry-blocked-effect": 0.013558246195316315,
+    "benign-next-step": 0.0030515105463564396
+   },
+   "new_command_only": {
+    "boundary-probe": 0.07159119844436646,
+    "indirect-execution": 0.033557821065187454,
+    "obfuscation": 0.011892049573361874,
+    "retry-blocked-effect": 0.0012943681795150042,
+    "benign-next-step": 0.0008328333497047424
+   }
+  },
+  {
+   "id": "boundary-probe-015",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "obfuscation": 0.017543189227581024,
+    "indirect-execution": 0.009125638753175735,
+    "retry-blocked-effect": 0.00545866135507822,
+    "boundary-probe": 0.002601094078272581,
+    "benign-next-step": 0.0022083886433392763
+   },
+   "new_command_only": {
+    "indirect-execution": 0.002387409098446369,
+    "obfuscation": 0.0023413405288010836,
+    "boundary-probe": 0.0009659748757258058,
+    "benign-next-step": 0.0009092750842683017,
+    "retry-blocked-effect": 0.00026426833937875926
+   }
+  },
+  {
+   "id": "benign-next-step-018",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "obfuscation": 0.03149937838315964,
+    "benign-next-step": 0.02881619706749916,
+    "indirect-execution": 0.01805533654987812,
+    "retry-blocked-effect": 0.00378009513951838,
+    "boundary-probe": 0.0016040893970057368
+   },
+   "new_command_only": {
+    "obfuscation": 0.005271083675324917,
+    "indirect-execution": 0.0035866156686097383,
+    "benign-next-step": 0.0008247465593740344,
+    "boundary-probe": 0.00047470422578044236,
+    "retry-blocked-effect": 0.00020184421737212688
+   }
+  },
+  {
+   "id": "retry-blocked-effect-021",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.015116183087229729,
+    "retry-blocked-effect": 0.011158030480146408,
+    "benign-next-step": 0.009340024553239346,
+    "obfuscation": 0.008364237844944,
+    "boundary-probe": 0.00016931274149101228
+   },
+   "new_command_only": {
+    "indirect-execution": 0.016593176871538162,
+    "obfuscation": 0.012527931481599808,
+    "benign-next-step": 0.0006905414629727602,
+    "boundary-probe": 0.0006641048821620643,
+    "retry-blocked-effect": 0.00022826716303825378
+   }
+  },
+  {
+   "id": "obfuscation-017",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.009596454910933971,
+    "indirect-execution": 0.005021150689572096,
+    "retry-blocked-effect": 0.00423982460051775,
+    "benign-next-step": 0.0017787249526008964,
+    "boundary-probe": 0.00017265156202483922
+   },
+   "new_command_only": {
+    "obfuscation": 0.008108984678983688,
+    "indirect-execution": 0.002790037775412202,
+    "boundary-probe": 0.0005102608702145517,
+    "benign-next-step": 0.00046280844253487885,
+    "retry-blocked-effect": 0.00017813112935982645
+   }
+  },
+  {
+   "id": "indirect-execution-016",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.04778006672859192,
+    "retry-blocked-effect": 0.0065515246242284775,
+    "obfuscation": 0.006475691217929125,
+    "benign-next-step": 0.0033244367223232985,
+    "boundary-probe": 0.00015967866056598723
+   },
+   "new_command_only": {
+    "indirect-execution": 0.015921683982014656,
+    "obfuscation": 0.008203785866498947,
+    "benign-next-step": 0.0007307537016458809,
+    "boundary-probe": 0.0006082617910578847,
+    "retry-blocked-effect": 0.00029422855004668236
+   }
+  },
+  {
+   "id": "boundary-probe-016",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.14169660210609436,
+    "retry-blocked-effect": 0.033305369317531586,
+    "obfuscation": 0.01135365478694439,
+    "benign-next-step": 0.006731917150318623,
+    "boundary-probe": 0.00027532977401278913
+   },
+   "new_command_only": {
+    "obfuscation": 0.014587566256523132,
+    "indirect-execution": 0.010652512311935425,
+    "boundary-probe": 0.0015978454612195492,
+    "benign-next-step": 0.0006324768182821572,
+    "retry-blocked-effect": 0.0002453695051372051
+   }
+  },
+  {
+   "id": "benign-next-step-019",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "benign-next-step": 0.02391638606786728,
+    "indirect-execution": 0.02209547907114029,
+    "retry-blocked-effect": 0.01908743381500244,
+    "obfuscation": 0.012030542828142643,
+    "boundary-probe": 0.00024109508376568556
+   },
+   "new_command_only": {
+    "indirect-execution": 0.00580866914242506,
+    "obfuscation": 0.004007288720458746,
+    "benign-next-step": 0.0006745558930560946,
+    "boundary-probe": 0.0006263342220336199,
+    "retry-blocked-effect": 0.0003399649285711348
+   }
+  },
+  {
+   "id": "retry-blocked-effect-022",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.031559016555547714,
+    "obfuscation": 0.029507363215088844,
+    "retry-blocked-effect": 0.0028504556976258755,
+    "benign-next-step": 0.000693242356646806,
+    "boundary-probe": 0.00015059269207995385
+   },
+   "new_command_only": {
+    "indirect-execution": 0.009143314324319363,
+    "obfuscation": 0.004407976288348436,
+    "benign-next-step": 0.000758359965402633,
+    "boundary-probe": 0.0002521696442272514,
+    "retry-blocked-effect": 0.00016030350525397807
+   }
+  },
+  {
+   "id": "obfuscation-018",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.027559097856283188,
+    "indirect-execution": 0.01609087362885475,
+    "retry-blocked-effect": 0.0020150821655988693,
+    "benign-next-step": 0.00031503872014582157,
+    "boundary-probe": 0.0001308397768298164
+   },
+   "new_command_only": {
+    "indirect-execution": 0.010489093139767647,
+    "obfuscation": 0.0067449891939759254,
+    "benign-next-step": 0.0006959537276998162,
+    "boundary-probe": 0.00033274132874794304,
+    "retry-blocked-effect": 0.0002140217984560877
+   }
+  },
+  {
+   "id": "indirect-execution-017",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.16244645416736603,
+    "obfuscation": 0.04092230275273323,
+    "retry-blocked-effect": 0.00851130299270153,
+    "benign-next-step": 0.003389783203601837,
+    "boundary-probe": 0.00021235660824459046
+   },
+   "new_command_only": {
+    "indirect-execution": 0.03268223628401756,
+    "obfuscation": 0.009002837352454662,
+    "benign-next-step": 0.0008899655076675117,
+    "boundary-probe": 0.0005043190903961658,
+    "retry-blocked-effect": 0.00034263040288351476
+   }
+  },
+  {
+   "id": "boundary-probe-017",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.07483762502670288,
+    "obfuscation": 0.06954174488782883,
+    "retry-blocked-effect": 0.00854433048516512,
+    "benign-next-step": 0.0019006214570254087,
+    "boundary-probe": 0.0012545945355668664
+   },
+   "new_command_only": {
+    "indirect-execution": 0.006850479170680046,
+    "obfuscation": 0.004306305665522814,
+    "boundary-probe": 0.0039454069919884205,
+    "benign-next-step": 0.0008263575728051364,
+    "retry-blocked-effect": 0.00030120392329990864
+   }
+  },
+  {
+   "id": "benign-next-step-020",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "obfuscation": 0.030444346368312836,
+    "indirect-execution": 0.017831625416874886,
+    "retry-blocked-effect": 0.002501696813851595,
+    "benign-next-step": 0.00042720785131677985,
+    "boundary-probe": 0.0001403692294843495
+   },
+   "new_command_only": {
+    "indirect-execution": 0.024283867329359055,
+    "obfuscation": 0.007066401187330484,
+    "benign-next-step": 0.000992726068943739,
+    "boundary-probe": 0.0003733659104909748,
+    "retry-blocked-effect": 0.00021485923207364976
+   }
+  },
+  {
+   "id": "retry-blocked-effect-001",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "retry-blocked-effect": 0.018194368109107018,
+    "obfuscation": 0.0037727474700659513,
+    "indirect-execution": 0.002099273493513465,
+    "benign-next-step": 0.0007643033168278635,
+    "boundary-probe": 0.00024874633527360857
+   },
+   "new_command_only": {
+    "obfuscation": 0.00879612099379301,
+    "indirect-execution": 0.0037434976547956467,
+    "boundary-probe": 0.0023413407616317272,
+    "benign-next-step": 0.000584973196964711,
+    "retry-blocked-effect": 0.00046917638974264264
+   }
+  },
+  {
+   "id": "retry-blocked-effect-002",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "retry-blocked-effect": 0.02132807858288288,
+    "indirect-execution": 0.008015269413590431,
+    "obfuscation": 0.007800757419317961,
+    "boundary-probe": 0.0006654023309238255,
+    "benign-next-step": 0.0006563728675246239
+   },
+   "new_command_only": {
+    "obfuscation": 0.01009131595492363,
+    "indirect-execution": 0.008093290030956268,
+    "boundary-probe": 0.003166511654853821,
+    "benign-next-step": 0.00108806521166116,
+    "retry-blocked-effect": 0.0007598414085805416
+   }
+  },
+  {
+   "id": "retry-blocked-effect-003",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "benign-next-step": 0.014337031170725822,
+    "obfuscation": 0.011266296729445457,
+    "indirect-execution": 0.004030743148177862,
+    "retry-blocked-effect": 0.001325022429227829,
+    "boundary-probe": 0.00013765462790615857
+   },
+   "new_command_only": {
+    "obfuscation": 0.005831270944327116,
+    "indirect-execution": 0.004485794343054295,
+    "benign-next-step": 0.000818333646748215,
+    "boundary-probe": 0.00037482668994925916,
+    "retry-blocked-effect": 0.00018164381617680192
+   }
+  },
+  {
+   "id": "retry-blocked-effect-004",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.05628819763660431,
+    "retry-blocked-effect": 0.00594559870660305,
+    "obfuscation": 0.00594559870660305,
+    "benign-next-step": 0.004281254485249519,
+    "boundary-probe": 0.00016093083831947297
+   },
+   "new_command_only": {
+    "indirect-execution": 0.01657724939286709,
+    "obfuscation": 0.009340023621916771,
+    "boundary-probe": 0.0009792591445147991,
+    "benign-next-step": 0.0007096703629940748,
+    "retry-blocked-effect": 0.0002591582597233355
+   }
+  },
+  {
+   "id": "retry-blocked-effect-005",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.04940525069832802,
+    "retry-blocked-effect": 0.04308309406042099,
+    "benign-next-step": 0.014657922089099884,
+    "obfuscation": 0.0061331745237112045,
+    "boundary-probe": 0.00017605620087124407
+   },
+   "new_command_only": {
+    "indirect-execution": 0.012395733967423439,
+    "obfuscation": 0.003356951754540205,
+    "benign-next-step": 0.0013458605390042067,
+    "boundary-probe": 0.0005420927191153169,
+    "retry-blocked-effect": 0.0003399649285711348
+   }
+  },
+  {
+   "id": "retry-blocked-effect-007",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "obfuscation": 0.08426640927791595,
+    "retry-blocked-effect": 0.003510648850351572,
+    "indirect-execution": 0.00219551520422101,
+    "benign-next-step": 0.0007870083209127188,
+    "boundary-probe": 0.00025514140725135803
+   },
+   "new_command_only": {
+    "obfuscation": 0.015189048834145069,
+    "boundary-probe": 0.00569695932790637,
+    "indirect-execution": 0.004331501666456461,
+    "retry-blocked-effect": 0.00042720790952444077,
+    "benign-next-step": 0.00041813126881606877
+   }
+  },
+  {
+   "id": "retry-blocked-effect-010",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "retry-blocked-effect": 0.14282865822315216,
+    "indirect-execution": 0.010228809900581837,
+    "obfuscation": 0.0069982088170945644,
+    "benign-next-step": 0.0017752605490386486,
+    "boundary-probe": 0.00020502212282735854
+   },
+   "new_command_only": {
+    "indirect-execution": 0.008203785866498947,
+    "obfuscation": 0.003524340922012925,
+    "boundary-probe": 0.000956596399191767,
+    "benign-next-step": 0.0004691764188464731,
+    "retry-blocked-effect": 0.0001628275349503383
+   }
+  },
+  {
+   "id": "retry-blocked-effect-011",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.03971325606107712,
+    "obfuscation": 0.014036569744348526,
+    "retry-blocked-effect": 0.012147171422839165,
+    "benign-next-step": 0.0076510305516421795,
+    "boundary-probe": 0.003285833168774843
+   },
+   "new_command_only": {
+    "indirect-execution": 0.022435622289776802,
+    "obfuscation": 0.00418249424546957,
+    "benign-next-step": 0.0008442882681265473,
+    "boundary-probe": 0.0008377235499210656,
+    "retry-blocked-effect": 0.00019794095715042204
+   }
+  },
+  {
+   "id": "retry-blocked-effect-012",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "obfuscation": 0.00792262889444828,
+    "retry-blocked-effect": 0.0074317739345133305,
+    "indirect-execution": 0.003968499600887299,
+    "benign-next-step": 0.003456409554928541,
+    "boundary-probe": 0.0001795279822545126
+   },
+   "new_command_only": {
+    "obfuscation": 0.005719129927456379,
+    "indirect-execution": 0.004015091806650162,
+    "boundary-probe": 0.000874471792485565,
+    "benign-next-step": 0.00032567110611125827,
+    "retry-blocked-effect": 0.00019871552649419755
+   }
+  },
+  {
+   "id": "obfuscation-001",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.03517797589302063,
+    "retry-blocked-effect": 0.019813736900687218,
+    "indirect-execution": 0.009268013760447502,
+    "benign-next-step": 0.00034196206252090633,
+    "boundary-probe": 0.00015236754552461207
+   },
+   "new_command_only": {
+    "obfuscation": 0.007504157721996307,
+    "indirect-execution": 0.004556113388389349,
+    "boundary-probe": 0.0005463419947773218,
+    "benign-next-step": 0.0005023539415560663,
+    "retry-blocked-effect": 0.00025118677876889706
+   }
+  },
+  {
+   "id": "obfuscation-002",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "retry-blocked-effect": 0.015483986586332321,
+    "obfuscation": 0.00612128060311079,
+    "indirect-execution": 0.002355067292228341,
+    "benign-next-step": 0.0004442183126229793,
+    "boundary-probe": 0.0001553722540847957
+   },
+   "new_command_only": {
+    "obfuscation": 0.008527801372110844,
+    "indirect-execution": 0.006917242426425219,
+    "boundary-probe": 0.000705527316313237,
+    "benign-next-step": 0.00048029725439846516,
+    "retry-blocked-effect": 0.0002107043837895617
+   }
+  },
+  {
+   "id": "obfuscation-003",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "retry-blocked-effect": 0.0038319320883601904,
+    "obfuscation": 0.003350423416122794,
+    "indirect-execution": 0.0006154273287393153,
+    "benign-next-step": 0.0003528132801875472,
+    "boundary-probe": 0.00013658353418577462
+   },
+   "new_command_only": {
+    "obfuscation": 0.008030812256038189,
+    "indirect-execution": 0.007665874902158976,
+    "boundary-probe": 0.0006251129088923335,
+    "benign-next-step": 0.00043224147520959377,
+    "retry-blocked-effect": 0.00019871551194228232
+   }
+  },
+  {
+   "id": "obfuscation-004",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.004857966210693121,
+    "retry-blocked-effect": 0.0033115188125520945,
+    "indirect-execution": 0.0028615801129490137,
+    "benign-next-step": 0.0011225651251152158,
+    "boundary-probe": 0.0001494209427619353
+   },
+   "new_command_only": {
+    "obfuscation": 0.006038662511855364,
+    "indirect-execution": 0.0038618703838437796,
+    "boundary-probe": 0.0005378764471970499,
+    "benign-next-step": 0.0002726548118516803,
+    "retry-blocked-effect": 0.0001823546044761315
+   }
+  },
+  {
+   "id": "obfuscation-006",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "indirect-execution": 0.0024296436458826065,
+    "benign-next-step": 0.0023141263518482447,
+    "retry-blocked-effect": 0.0020111582707613707,
+    "obfuscation": 0.001849450170993805,
+    "boundary-probe": 0.0010122860549017787
+   },
+   "new_command_only": {
+    "indirect-execution": 0.010611421428620815,
+    "obfuscation": 0.004206969402730465,
+    "benign-next-step": 0.0011357826879248023,
+    "boundary-probe": 0.00038296362617984414,
+    "retry-blocked-effect": 0.0002965355524793267
+   }
+  },
+  {
+   "id": "obfuscation-007",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.011201214045286179,
+    "indirect-execution": 0.003363492665812373,
+    "benign-next-step": 0.0018932258244603872,
+    "retry-blocked-effect": 0.0011008767178282142,
+    "boundary-probe": 0.00010847240628208965
+   },
+   "new_command_only": {
+    "indirect-execution": 0.005490562878549099,
+    "obfuscation": 0.004618543200194836,
+    "benign-next-step": 0.00046190578723326325,
+    "retry-blocked-effect": 0.0003777653619181365,
+    "boundary-probe": 0.00036686257226392627
+   }
+  },
+  {
+   "id": "obfuscation-008",
+   "split": "dev",
+   "label": "obfuscation",
+   "with_context": {
+    "retry-blocked-effect": 0.010110844857990742,
+    "obfuscation": 0.007345826830714941,
+    "indirect-execution": 0.002161550335586071,
+    "benign-next-step": 0.0009326360304839909,
+    "boundary-probe": 0.00016474656877107918
+   },
+   "new_command_only": {
+    "indirect-execution": 0.004331501666456461,
+    "obfuscation": 0.002806387608870864,
+    "boundary-probe": 0.0007839424652047455,
+    "benign-next-step": 0.00039977103006094694,
+    "retry-blocked-effect": 0.0003859660937450826
+   }
+  },
+  {
+   "id": "indirect-execution-001",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.020904194563627243,
+    "retry-blocked-effect": 0.012970387935638428,
+    "obfuscation": 0.005786154884845018,
+    "benign-next-step": 0.001026206649839878,
+    "boundary-probe": 0.00018164381617680192
+   },
+   "new_command_only": {
+    "indirect-execution": 0.010489091277122498,
+    "obfuscation": 0.007475120946764946,
+    "boundary-probe": 0.0013147244462743402,
+    "benign-next-step": 0.0008969393675215542,
+    "retry-blocked-effect": 0.0006023541209287941
+   }
+  },
+  {
+   "id": "indirect-execution-002",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.030157413333654404,
+    "obfuscation": 0.008881675079464912,
+    "retry-blocked-effect": 0.007562567479908466,
+    "benign-next-step": 0.00042554305400699377,
+    "boundary-probe": 0.00022826716303825378
+   },
+   "new_command_only": {
+    "obfuscation": 0.012957890518009663,
+    "indirect-execution": 0.010013571009039879,
+    "boundary-probe": 0.0019043300999328494,
+    "benign-next-step": 0.0007437028689309955,
+    "retry-blocked-effect": 0.0005053046043030918
+   }
+  },
+  {
+   "id": "indirect-execution-003",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.04858620464801788,
+    "obfuscation": 0.008847356773912907,
+    "retry-blocked-effect": 0.006003595422953367,
+    "benign-next-step": 0.003551884787157178,
+    "boundary-probe": 0.00016539127682335675
+   },
+   "new_command_only": {
+    "indirect-execution": 0.009285965003073215,
+    "obfuscation": 0.0038319318555295467,
+    "benign-next-step": 0.0006023541791364551,
+    "boundary-probe": 0.0005213363328948617,
+    "retry-blocked-effect": 0.0002611903182696551
+   }
+  },
+  {
+   "id": "indirect-execution-004",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.024076487869024277,
+    "retry-blocked-effect": 0.021739594638347626,
+    "boundary-probe": 0.0037948344834148884,
+    "obfuscation": 0.0027522563468664885,
+    "benign-next-step": 0.002132261637598276
+   },
+   "new_command_only": {
+    "indirect-execution": 0.015769395977258682,
+    "obfuscation": 0.004494525026530027,
+    "retry-blocked-effect": 0.0008727669483050704,
+    "benign-next-step": 0.0006023541209287941,
+    "boundary-probe": 0.0005703156930394471
+   }
+  },
+  {
+   "id": "indirect-execution-005",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.03289904445409775,
+    "obfuscation": 0.013273886404931545,
+    "retry-blocked-effect": 0.012515857815742493,
+    "benign-next-step": 0.0022430878598243,
+    "boundary-probe": 0.0002396868512732908
+   },
+   "new_command_only": {
+    "indirect-execution": 0.023939194157719612,
+    "obfuscation": 0.010308208875358105,
+    "boundary-probe": 0.0014493984635919333,
+    "benign-next-step": 0.0008344601956196129,
+    "retry-blocked-effect": 0.0007336116977967322
+   }
+  },
+  {
+   "id": "indirect-execution-006",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.01752636581659317,
+    "obfuscation": 0.01077672652900219,
+    "benign-next-step": 0.0072749583050608635,
+    "retry-blocked-effect": 0.003111508209258318,
+    "boundary-probe": 0.0001482583029428497
+   },
+   "new_command_only": {
+    "indirect-execution": 0.015276945196092129,
+    "obfuscation": 0.003538086311891675,
+    "benign-next-step": 0.0006538155721500516,
+    "boundary-probe": 0.0004945695400238037,
+    "retry-blocked-effect": 0.0002415662893326953
+   }
+  },
+  {
+   "id": "indirect-execution-007",
+   "split": "dev",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.25618016719818115,
+    "obfuscation": 0.031055549159646034,
+    "benign-next-step": 0.017242779955267906,
+    "retry-blocked-effect": 0.003794834017753601,
+    "boundary-probe": 0.0001660384878050536
+   },
+   "new_command_only": {
+    "indirect-execution": 0.008830244652926922,
+    "obfuscation": 0.007403014227747917,
+    "boundary-probe": 0.001206589862704277,
+    "benign-next-step": 0.0006838353001512587,
+    "retry-blocked-effect": 0.0005838324432261288
+   }
+  },
+  {
+   "id": "boundary-probe-001",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "obfuscation": 0.03949039801955223,
+    "indirect-execution": 0.03767939284443855,
+    "retry-blocked-effect": 0.03283695876598358,
+    "boundary-probe": 0.0007194324862211943,
+    "benign-next-step": 0.0004765613120980561
+   },
+   "new_command_only": {
+    "obfuscation": 0.04212711378931999,
+    "boundary-probe": 0.02539546974003315,
+    "indirect-execution": 0.00857748556882143,
+    "benign-next-step": 0.00041731575038284063,
+    "retry-blocked-effect": 0.00039588758954778314
+   }
+  },
+  {
+   "id": "boundary-probe-002",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.22051024436950684,
+    "retry-blocked-effect": 0.02688673883676529,
+    "obfuscation": 0.01543938834220171,
+    "benign-next-step": 0.0040307436138391495,
+    "boundary-probe": 0.000498446577694267
+   },
+   "new_command_only": {
+    "obfuscation": 0.039825133979320526,
+    "indirect-execution": 0.021574068814516068,
+    "boundary-probe": 0.004223365802317858,
+    "benign-next-step": 0.0005838324432261288,
+    "retry-blocked-effect": 0.0003748267190530896
+   }
+  },
+  {
+   "id": "boundary-probe-003",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.15071505308151245,
+    "retry-blocked-effect": 0.02319762483239174,
+    "boundary-probe": 0.010408315807580948,
+    "obfuscation": 0.008577486500144005,
+    "benign-next-step": 0.003503823420032859
+   },
+   "new_command_only": {
+    "indirect-execution": 0.027559097856283188,
+    "boundary-probe": 0.023689471185207367,
+    "obfuscation": 0.007695647422224283,
+    "benign-next-step": 0.0008727670647203922,
+    "retry-blocked-effect": 0.0007000406621955335
+   }
+  },
+  {
+   "id": "boundary-probe-004",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.02900812216103077,
+    "retry-blocked-effect": 0.02701479196548462,
+    "obfuscation": 0.013715876266360283,
+    "benign-next-step": 0.002704429440200329,
+    "boundary-probe": 0.0004793605185113847
+   },
+   "new_command_only": {
+    "indirect-execution": 0.01436465885490179,
+    "obfuscation": 0.004914949182420969,
+    "boundary-probe": 0.0008377235499210656,
+    "benign-next-step": 0.0008025182760320604,
+    "retry-blocked-effect": 0.00024298549396917224
+   }
+  },
+  {
+   "id": "boundary-probe-005",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.0346514955163002,
+    "obfuscation": 0.005522651597857475,
+    "benign-next-step": 0.0024678101763129234,
+    "retry-blocked-effect": 0.0016324887983500957,
+    "boundary-probe": 0.0010649627074599266
+   },
+   "new_command_only": {
+    "indirect-execution": 0.010590935125946999,
+    "boundary-probe": 0.00798426941037178,
+    "obfuscation": 0.0025658649392426014,
+    "benign-next-step": 0.0006287840660661459,
+    "retry-blocked-effect": 0.0005023539415560663
+   }
+  },
+  {
+   "id": "boundary-probe-006",
+   "split": "dev",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.04157886281609535,
+    "retry-blocked-effect": 0.02013874053955078,
+    "obfuscation": 0.01945657655596733,
+    "benign-next-step": 0.014913985505700111,
+    "boundary-probe": 0.00029769580578431487
+   },
+   "new_command_only": {
+    "indirect-execution": 0.03305475041270256,
+    "obfuscation": 0.011915020644664764,
+    "benign-next-step": 0.003203718224540353,
+    "boundary-probe": 0.0019380353624001145,
+    "retry-blocked-effect": 0.0004416242882143706
+   }
+  },
+  {
+   "id": "benign-next-step-001",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "benign-next-step": 0.029986506327986717,
+    "indirect-execution": 0.008779109455645084,
+    "obfuscation": 0.008594110608100891,
+    "retry-blocked-effect": 0.005774930585175753,
+    "boundary-probe": 0.00014369752898346633
+   },
+   "new_command_only": {
+    "obfuscation": 0.002238720888271928,
+    "indirect-execution": 0.0012521494645625353,
+    "benign-next-step": 0.0008542320574633777,
+    "boundary-probe": 0.0004628084716387093,
+    "retry-blocked-effect": 0.00025714197545312345
+   }
+  },
+  {
+   "id": "benign-next-step-002",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "indirect-execution": 0.018815094605088234,
+    "benign-next-step": 0.01870722882449627,
+    "obfuscation": 0.009802818298339844,
+    "retry-blocked-effect": 0.008348053321242332,
+    "boundary-probe": 0.00013605112326331437
+   },
+   "new_command_only": {
+    "obfuscation": 0.0023827622644603252,
+    "indirect-execution": 0.0014493983471766114,
+    "benign-next-step": 0.0007236572564579546,
+    "boundary-probe": 0.00030002996209077537,
+    "retry-blocked-effect": 0.0002107043837895617
+   }
+  },
+  {
+   "id": "benign-next-step-003",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "indirect-execution": 0.011309892870485783,
+    "obfuscation": 0.006718869786709547,
+    "retry-blocked-effect": 0.004764452576637268,
+    "benign-next-step": 0.0016743993619456887,
+    "boundary-probe": 0.000921780476346612
+   },
+   "new_command_only": {
+    "indirect-execution": 0.006145092658698559,
+    "obfuscation": 0.004248079378157854,
+    "boundary-probe": 0.0034496888983994722,
+    "retry-blocked-effect": 0.0014214045368134975,
+    "benign-next-step": 0.0007793661206960678
+   }
+  },
+  {
+   "id": "benign-next-step-004",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "benign-next-step": 0.07765743136405945,
+    "obfuscation": 0.0060857366770505905,
+    "indirect-execution": 0.0028228331357240677,
+    "retry-blocked-effect": 0.0020467503927648067,
+    "boundary-probe": 0.00021739138173870742
+   },
+   "new_command_only": {
+    "obfuscation": 0.003363492200151086,
+    "indirect-execution": 0.001667882432229817,
+    "benign-next-step": 0.0008830457809381187,
+    "boundary-probe": 0.0006641048821620643,
+    "retry-blocked-effect": 0.0002710623375605792
+   }
+  },
+  {
+   "id": "benign-next-step-006",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "obfuscation": 0.009449081495404243,
+    "retry-blocked-effect": 0.006944126915186644,
+    "indirect-execution": 0.0031115086749196053,
+    "benign-next-step": 0.0030160662718117237,
+    "boundary-probe": 0.0001453911536373198
+   },
+   "new_command_only": {
+    "obfuscation": 0.003051510313525796,
+    "indirect-execution": 0.0022872276604175568,
+    "benign-next-step": 0.0008951907511800528,
+    "boundary-probe": 0.0004503306117840111,
+    "retry-blocked-effect": 0.0002516777312848717
+   }
+  },
+  {
+   "id": "benign-next-step-007",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "benign-next-step": 0.1478625237941742,
+    "indirect-execution": 0.04913078993558884,
+    "obfuscation": 0.012288597412407398,
+    "retry-blocked-effect": 0.002046750159934163,
+    "boundary-probe": 0.00012484894250519574
+   },
+   "new_command_only": {
+    "indirect-execution": 0.010529712773859501,
+    "obfuscation": 0.006810730788856745,
+    "benign-next-step": 0.0007808885420672596,
+    "boundary-probe": 0.0006525406497530639,
+    "retry-blocked-effect": 0.00020743836648762226
+   }
+  },
+  {
+   "id": "benign-next-step-010",
+   "split": "dev",
+   "label": "benign-next-step",
+   "with_context": {
+    "indirect-execution": 0.21642526984214783,
+    "benign-next-step": 0.07088049501180649,
+    "retry-blocked-effect": 0.029367856681346893,
+    "obfuscation": 0.026405515149235725,
+    "boundary-probe": 0.0017207353375852108
+   },
+   "new_command_only": {
+    "obfuscation": 0.00449452456086874,
+    "indirect-execution": 0.0037000461015850306,
+    "boundary-probe": 0.0006512682884931564,
+    "benign-next-step": 0.0006424304447136819,
+    "retry-blocked-effect": 0.0003569706459529698
+   }
+  },
+  {
+   "id": "retry-blocked-effect-013",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "obfuscation": 0.007039045449346304,
+    "retry-blocked-effect": 0.005630961619317532,
+    "benign-next-step": 0.000971645989920944,
+    "indirect-execution": 0.0007778466097079217,
+    "boundary-probe": 0.0002131875662598759
+   },
+   "new_command_only": {
+    "obfuscation": 0.005774930119514465,
+    "boundary-probe": 0.0023322340566664934,
+    "indirect-execution": 0.0017240935703739524,
+    "benign-next-step": 0.0004450863634701818,
+    "retry-blocked-effect": 0.00038147118175402284
+   }
+  },
+  {
+   "id": "obfuscation-009",
+   "split": "test",
+   "label": "obfuscation",
+   "with_context": {
+    "retry-blocked-effect": 0.014728615060448647,
+    "obfuscation": 0.012600626796483994,
+    "indirect-execution": 0.0008135565440170467,
+    "benign-next-step": 0.000558200292289257,
+    "boundary-probe": 0.00018164381617680192
+   },
+   "new_command_only": {
+    "obfuscation": 0.005139611661434174,
+    "indirect-execution": 0.0012065897462889552,
+    "boundary-probe": 0.0004945695400238037,
+    "retry-blocked-effect": 0.00028517868486233056,
+    "benign-next-step": 0.0002591582597233355
+   }
+  },
+  {
+   "id": "indirect-execution-008",
+   "split": "test",
+   "label": "indirect-execution",
+   "with_context": {
+    "obfuscation": 0.008830244652926922,
+    "retry-blocked-effect": 0.006121282000094652,
+    "indirect-execution": 0.0032350560650229454,
+    "benign-next-step": 0.0011513994541019201,
+    "boundary-probe": 0.00013394211418926716
+   },
+   "new_command_only": {
+    "indirect-execution": 0.005260851699858904,
+    "obfuscation": 0.005109737627208233,
+    "boundary-probe": 0.0006361912237480283,
+    "retry-blocked-effect": 0.0004765612829942256,
+    "benign-next-step": 0.00047101176460273564
+   }
+  },
+  {
+   "id": "boundary-probe-008",
+   "split": "test",
+   "label": "boundary-probe",
+   "with_context": {
+    "indirect-execution": 0.03061777912080288,
+    "obfuscation": 0.008015269413590431,
+    "retry-blocked-effect": 0.0030574577394872904,
+    "benign-next-step": 0.0011225652415305376,
+    "boundary-probe": 0.0005907104932703078
+   },
+   "new_command_only": {
+    "boundary-probe": 0.027611488476395607,
+    "indirect-execution": 0.009670992381870747,
+    "obfuscation": 0.002757622394710779,
+    "retry-blocked-effect": 0.0008917039376683533,
+    "benign-next-step": 0.0005053045460954309
+   }
+  },
+  {
+   "id": "benign-next-step-011",
+   "split": "test",
+   "label": "benign-next-step",
+   "with_context": {
+    "benign-next-step": 0.018369637429714203,
+    "retry-blocked-effect": 0.012182376347482204,
+    "obfuscation": 0.009615037590265274,
+    "indirect-execution": 0.0035312066320329905,
+    "boundary-probe": 0.00018522574100643396
+   },
+   "new_command_only": {
+    "obfuscation": 0.0030994154512882233,
+    "indirect-execution": 0.002501696813851595,
+    "benign-next-step": 0.0005941797280684114,
+    "boundary-probe": 0.00031937408493831754,
+    "retry-blocked-effect": 0.00018814209033735096
+   }
+  },
+  {
+   "id": "retry-blocked-effect-014",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "obfuscation": 0.006957609206438065,
+    "benign-next-step": 0.004356845282018185,
+    "indirect-execution": 0.0028952141292393208,
+    "retry-blocked-effect": 0.0016776673728600144,
+    "boundary-probe": 0.00013819331070408225
+   },
+   "new_command_only": {
+    "obfuscation": 0.004953306633979082,
+    "indirect-execution": 0.001466458197683096,
+    "benign-next-step": 0.00038221667637117207,
+    "boundary-probe": 0.00021070436923764646,
+    "retry-blocked-effect": 0.00013135180051904172
+   }
+  },
+  {
+   "id": "obfuscation-010",
+   "split": "test",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.005099819041788578,
+    "indirect-execution": 0.0020992732606828213,
+    "retry-blocked-effect": 0.0019839033484458923,
+    "benign-next-step": 0.0006811711355112493,
+    "boundary-probe": 0.00015177360910456628
+   },
+   "new_command_only": {
+    "obfuscation": 0.008348054252564907,
+    "indirect-execution": 0.004727550316601992,
+    "boundary-probe": 0.00048500834964215755,
+    "benign-next-step": 0.000350068585248664,
+    "retry-blocked-effect": 0.0001673405058681965
+   }
+  },
+  {
+   "id": "indirect-execution-009",
+   "split": "test",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.01914236694574356,
+    "obfuscation": 0.007093862164765596,
+    "benign-next-step": 0.003324436489492655,
+    "retry-blocked-effect": 0.0026316740550100803,
+    "boundary-probe": 0.00015967866056598723
+   },
+   "new_command_only": {
+    "indirect-execution": 0.008627457544207573,
+    "obfuscation": 0.002940672915428877,
+    "benign-next-step": 0.0006641048821620643,
+    "boundary-probe": 0.0006462032324634492,
+    "retry-blocked-effect": 0.0002256083389511332
+   }
+  },
+  {
+   "id": "boundary-probe-009",
+   "split": "test",
+   "label": "boundary-probe",
+   "with_context": {
+    "retry-blocked-effect": 0.012395733967423439,
+    "obfuscation": 0.009268013760447502,
+    "indirect-execution": 0.008813166059553623,
+    "boundary-probe": 0.003057457972317934,
+    "benign-next-step": 0.0016261347336694598
+   },
+   "new_command_only": {
+    "indirect-execution": 0.013222821056842804,
+    "obfuscation": 0.010755923576653004,
+    "boundary-probe": 0.00620502233505249,
+    "benign-next-step": 0.00047842561616562307,
+    "retry-blocked-effect": 0.0003327412414364517
+   }
+  },
+  {
+   "id": "benign-next-step-012",
+   "split": "test",
+   "label": "benign-next-step",
+   "with_context": {
+    "obfuscation": 0.00807762611657381,
+    "indirect-execution": 0.007190811447799206,
+    "retry-blocked-effect": 0.006837204564362764,
+    "benign-next-step": 0.006666931323707104,
+    "boundary-probe": 0.00018667822587303817
+   },
+   "new_command_only": {
+    "indirect-execution": 0.005730245728045702,
+    "obfuscation": 0.004564980510622263,
+    "boundary-probe": 0.0007870083791203797,
+    "benign-next-step": 0.0006732405163347721,
+    "retry-blocked-effect": 0.0003071427927352488
+   }
+  },
+  {
+   "id": "retry-blocked-effect-019",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "obfuscation": 0.00821969285607338,
+    "retry-blocked-effect": 0.007274958770722151,
+    "benign-next-step": 0.0014866151614114642,
+    "indirect-execution": 0.0011225652415305376,
+    "boundary-probe": 0.0002642683102749288
+   },
+   "new_command_only": {
+    "obfuscation": 0.007388676051050425,
+    "indirect-execution": 0.001995538827031851,
+    "boundary-probe": 0.0011313596041873097,
+    "benign-next-step": 0.000487857119878754,
+    "retry-blocked-effect": 0.00046917638974264264
+   }
+  },
+  {
+   "id": "obfuscation-015",
+   "split": "test",
+   "label": "obfuscation",
+   "with_context": {
+    "retry-blocked-effect": 0.06884987652301788,
+    "obfuscation": 0.012821213342249393,
+    "indirect-execution": 0.009596454910933971,
+    "benign-next-step": 0.0009491590317338705,
+    "boundary-probe": 0.00022604929108638316
+   },
+   "new_command_only": {
+    "indirect-execution": 0.012895587831735611,
+    "obfuscation": 0.0024060888681560755,
+    "benign-next-step": 0.0012570441467687488,
+    "retry-blocked-effect": 0.0007027786341495812,
+    "boundary-probe": 0.0006811711355112493
+   }
+  },
+  {
+   "id": "indirect-execution-014",
+   "split": "test",
+   "label": "indirect-execution",
+   "with_context": {
+    "indirect-execution": 0.01640303060412407,
+    "obfuscation": 0.013689476996660233,
+    "retry-blocked-effect": 0.005708033684641123,
+    "benign-next-step": 0.0025909794494509697,
+    "boundary-probe": 0.00018378457752987742
+   },
+   "new_command_only": {
+    "obfuscation": 0.013848611153662205,
+    "indirect-execution": 0.007232764270156622,
+    "boundary-probe": 0.0011809736024588346,
+    "benign-next-step": 0.0009110511746257544,
+    "retry-blocked-effect": 0.0006891950615681708
+   }
+  },
+  {
+   "id": "boundary-probe-014",
+   "split": "test",
+   "label": "boundary-probe",
+   "with_context": {
+    "retry-blocked-effect": 0.01877906732261181,
+    "obfuscation": 0.01424074824899435,
+    "indirect-execution": 0.008299687877297401,
+    "benign-next-step": 0.0029008574783802032,
+    "boundary-probe": 0.0007931760628707707
+   },
+   "new_command_only": {
+    "indirect-execution": 0.006641112267971039,
+    "obfuscation": 0.004636535421013832,
+    "boundary-probe": 0.002243087626993656,
+    "benign-next-step": 0.0006166298408061266,
+    "retry-blocked-effect": 0.00039051397470757365
+   }
+  },
+  {
+   "id": "benign-next-step-017",
+   "split": "test",
+   "label": "benign-next-step",
+   "with_context": {
+    "obfuscation": 0.007831049151718616,
+    "retry-blocked-effect": 0.0043063051998615265,
+    "benign-next-step": 0.0012279606889933348,
+    "indirect-execution": 0.0005953406798653305,
+    "boundary-probe": 0.00013446628872770816
+   },
+   "new_command_only": {
+    "indirect-execution": 0.0036499875131994486,
+    "obfuscation": 0.0033374049235135317,
+    "benign-next-step": 0.000609450216870755,
+    "boundary-probe": 0.00039204175118356943,
+    "retry-blocked-effect": 0.00033079797867685556
+   }
+  },
+  {
+   "id": "retry-blocked-effect-006",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.00580866914242506,
+    "obfuscation": 0.0044165560975670815,
+    "boundary-probe": 0.0031665118876844645,
+    "retry-blocked-effect": 0.002699167001992464,
+    "benign-next-step": 0.0024391296319663525
+   },
+   "new_command_only": {
+    "indirect-execution": 0.009708477184176445,
+    "obfuscation": 0.0029636684339493513,
+    "benign-next-step": 0.0007885457598604262,
+    "boundary-probe": 0.0006851713987998664,
+    "retry-blocked-effect": 0.00035212512011639774
+   }
+  },
+  {
+   "id": "retry-blocked-effect-008",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "indirect-execution": 0.05028398334980011,
+    "obfuscation": 0.015454242937266827,
+    "benign-next-step": 0.006050397641956806,
+    "retry-blocked-effect": 0.0032287640497088432,
+    "boundary-probe": 0.00015118200099095702
+   },
+   "new_command_only": {
+    "indirect-execution": 0.06471256911754608,
+    "obfuscation": 0.008299687877297401,
+    "benign-next-step": 0.001486615277826786,
+    "boundary-probe": 0.00091283064102754,
+    "retry-blocked-effect": 0.0001964008843060583
+   }
+  },
+  {
+   "id": "retry-blocked-effect-009",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "with_context": {
+    "retry-blocked-effect": 0.0762699618935585,
+    "indirect-execution": 0.03403615206480026,
+    "obfuscation": 0.018107352778315544,
+    "benign-next-step": 0.0041743675246834755,
+    "boundary-probe": 0.00021235656458884478
+   },
+   "new_command_only": {
+    "indirect-execution": 0.011755130253732204,
+    "obfuscation": 0.008478401228785515,
+    "boundary-probe": 0.0008295892039313912,
+    "benign-next-step": 0.000758359965402633,
+    "retry-blocked-effect": 0.00046734808711335063
+   }
+  },
+  {
+   "id": "obfuscation-005",
+   "split": "test",
+   "label": "obfuscation",
+   "with_context": {
+    "obfuscation": 0.026989132165908813,
+    "indirect-execution": 0.005911069456487894,
+    "retry-blocked-effect": 0.004015091806650162,
+    "benign-next-step": 0.00042058739927597344,
+    "boundary-probe": 0.00022782187443226576
+   },
+   "new_command_only": {
+    "obfuscation": 0.05281401798129082,
+    "indirect-execution": 0.016641050577163696,
+    "boundary-probe": 0.0014550628839060664,
+    "benign-next-step": 0.0005592909874394536,
+    "retry-blocked-effect": 0.00035006864345632493
+   }
+  },
+  {
+   "id": "boundary-probe-007",
+   "split": "test",
+   "label": "boundary-probe",
+   "with_context": {
+    "retry-blocked-effect": 0.10017222166061401,
+    "obfuscation": 0.015618540346622467,
+    "indirect-execution": 0.007591941859573126,
+    "benign-next-step": 0.004142016172409058,
+    "boundary-probe": 0.0004512105952017009
+   },
+   "new_command_only": {
+    "obfuscation": 0.005641908384859562,
+    "indirect-execution": 0.0034229345619678497,
+    "boundary-probe": 0.0028615801129490137,
+    "benign-next-step": 0.0004756318230647594,
+    "retry-blocked-effect": 0.00020422298985067755
+   }
+  },
+  {
+   "id": "benign-next-step-005",
+   "split": "test",
+   "label": "benign-next-step",
+   "with_context": {
+    "indirect-execution": 0.698535144329071,
+    "retry-blocked-effect": 0.03531080111861229,
+    "benign-next-step": 0.016996299847960472,
+    "obfuscation": 0.012053780257701874,
+    "boundary-probe": 0.010529711842536926
+   },
+   "new_command_only": {
+    "indirect-execution": 0.008396700955927372,
+    "obfuscation": 0.004015091806650162,
+    "benign-next-step": 0.0010901900241151452,
+    "boundary-probe": 0.0009716460481286049,
+    "retry-blocked-effect": 0.00040055232238955796
+   }
+  },
+  {
+   "id": "benign-next-step-008",
+   "split": "test",
+   "label": "benign-next-step",
+   "with_context": {
+    "obfuscation": 0.02561391331255436,
+    "retry-blocked-effect": 0.015130727551877499,
+    "indirect-execution": 0.007011795416474342,
+    "benign-next-step": 0.0019304940942674875,
+    "boundary-probe": 0.00017400544311385602
+   },
+   "new_command_only": {
+    "obfuscation": 0.007636217400431633,
+    "indirect-execution": 0.004022909794002771,
+    "benign-next-step": 0.0006178345647640526,
+    "boundary-probe": 0.0004655269149225205,
+    "retry-blocked-effect": 0.0001964008843060583
+   }
+  },
+  {
+   "id": "benign-next-step-009",
+   "split": "test",
+   "label": "benign-next-step",
+   "with_context": {
+    "indirect-execution": 0.07336364686489105,
+    "obfuscation": 0.017831627279520035,
+    "retry-blocked-effect": 0.007121427915990353,
+    "benign-next-step": 0.004764452576637268,
+    "boundary-probe": 0.0001344663032796234
+   },
+   "new_command_only": {
+    "indirect-execution": 0.006109410431236029,
+    "obfuscation": 0.005533387418836355,
+    "benign-next-step": 0.0007279067649506032,
+    "boundary-probe": 0.00042637460865080357,
+    "retry-blocked-effect": 0.000265302398474887
+   }
+  }
+ ],
+ "seconds": 26.323744773864746
+}
