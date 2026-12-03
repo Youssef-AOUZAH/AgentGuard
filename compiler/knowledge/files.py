@@ -241,9 +241,59 @@ def _copy(remove_sources: bool) -> Callable[[str, Parsed], list[Want]]:
             wants += [OnPath(WRITE, s, True) for s in sources]
         if remove_sources:
             wants += [OnPath(DELETE, s, True) for s in sources]
-        return wants + [OnPath(WRITE, dest, True)]
+        # A moved source may be a directory, so mv writes everything under where it lands.
+        return wants + _placed(sources, dest, bool(targets) or len(sources) > 1, p.has("T"), recursive)
 
     return handler
+
+
+def _placed(sources: tuple[Arg, ...], dest: Arg, inside: bool, not_dir: bool, recursive: bool) -> list[Want]:
+    """The writes of cp, mv and ln at the destination.
+
+    Each source lands at exactly one of two paths: `dest` itself, or `dest/<source's name>` when
+    `dest` is a directory. We cannot see which (`-t` or several sources mean a directory, `-T`
+    means not), so both are kept, each as an exact path. Recording `dest` as a bound instead
+    would make `cp evil.sh .git/hooks/pre-commit` a write *somewhere under* the hook, which a
+    rule about named files cannot hold against it, and `cp ../x .` a write anywhere in the
+    workspace. A recursive copy also writes everything under the path it lands on."""
+    if isinstance(dest, Unresolved):
+        return [OnPath(WRITE, dest, True)]
+    wants: list[Want] = []
+    for source in sources:
+        name = _basename(source)
+        if name is None:  # no name to land under: keep the bound
+            wants.append(OnPath(WRITE, dest, True))
+            continue
+        if inside or _names_a_directory(dest):
+            paths = [_join(dest, name)]
+        elif not_dir:
+            paths = [dest]
+        else:
+            paths = [dest, _join(dest, name)]
+        for path in paths:
+            wants.append(OnPath(WRITE, path, False))
+            if recursive:
+                wants.append(OnPath(WRITE, path, True))
+    return wants
+
+
+def _names_a_directory(path: Field) -> bool:
+    """`.`, `..` and a trailing `/` can only name a directory, so nothing lands on them."""
+    return path.text.endswith("/") or path.text.rpartition("/")[2] in (".", "..")
+
+
+def _basename(path: Arg) -> Field | None:
+    """The last component of `path`, which is the name cp, mv and ln give it inside a directory.
+    None when that is not a plain name we can see."""
+    if isinstance(path, Unresolved):
+        return None
+    text = path.text.rstrip("/")
+    start = text.rfind("/") + 1
+    name = text[start:]
+    if name in ("", ".", ".."):
+        return None
+    glob = path.glob_at - start if path.glob_at is not None and path.glob_at >= start else None
+    return Field(name, glob)
 
 
 _CP = Opts("rRfinvaTPuplsLdHx", "t", _COPY_LONG, dangerous={"t": WRITE})
@@ -280,7 +330,7 @@ def _ln(name: str, p: Parsed) -> list[Want]:
         dest, sources, inside = p.operands[-1], p.operands[:-1], len(p.operands) > 2
     else:
         dest, sources, inside = HERE, p.operands, True
-    wants: list[Want] = [OnPath(WRITE, dest, True)]
+    wants = _placed(sources, dest, inside, p.has("T"), recursive=False)
     symbolic = p.has("s") and not p.has("r")
     for source in sources:
         for target in _link_targets(source, dest, symbolic, inside, p.has("T")):
