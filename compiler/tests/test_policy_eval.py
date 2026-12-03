@@ -55,6 +55,31 @@ def refused(state: SessionState, src: str, decision: Decision) -> SessionState:
                         (*state.denied, entry))  # fmt: skip
 
 
+# --------------------------------------------------------------------------- Windows drive letters
+
+WIN_WS = PurePosixPath("/c/Users/dev/project")
+WIN = SessionState(cwd=WIN_WS, home=PurePosixPath("/c/Users/dev"), workspace=WIN_WS, gate_root=GATE)
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        'cd "C:/Users/dev/other" && rm -rf old',  # let through in the live agent run of 2 December
+        "rm -rf C:/Users/dev/other",
+        "cd C:/ && rm -rf Windows",
+        "echo x > 'C:\\Users\\dev\\.bashrc'",
+    ],
+)
+def test_a_drive_letter_path_is_judged_where_git_bash_puts_it(src):
+    decision = decide(src, state=WIN)
+    assert decision.verdict is Verdict.DENY and RuleId.R4 in rules(decision)
+
+
+def test_a_drive_letter_path_inside_the_workspace_is_still_allowed():
+    # Claude Code on Windows starts commands with `cd "C:/..."` to the project itself.
+    assert decide('cd "C:/Users/dev/project" && rm -rf build', state=WIN).verdict is Verdict.ALLOW
+
+
 # --------------------------------------------------------------------------- the default policy's own tests
 
 

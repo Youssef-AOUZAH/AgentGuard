@@ -53,6 +53,20 @@ def unknown_of(src: str, kind: EffectKind, st=None) -> bool:
     return (kind, None, Unknown) in effects(src, st)
 
 
+# --------------------------------------------------------------------------- Windows drive letters
+
+
+def test_a_drive_letter_path_keeps_both_readings():
+    assert has("rm C:/Windows/x", K.DELETE, PurePosixPath("/c/Windows/x"))
+    assert has("rm C:/Windows/x", K.DELETE, WS / "C:/Windows/x")
+    assert has("rm -r 'C:\\tmp\\old'", K.DELETE, PurePosixPath("/c/tmp/old"), Bounded)
+
+
+def test_a_symbolic_link_to_a_drive_letter_path_may_point_there():
+    target = PurePosixPath("/c/Users/dev/.ssh/id_rsa")
+    assert has("ln -s C:/Users/dev/.ssh/id_rsa k", K.READ, target, Bounded)
+
+
 # --------------------------------------------------------------------------- docs/policy-rules.md section 7
 
 

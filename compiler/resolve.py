@@ -540,7 +540,29 @@ def _change_directory(head: str, args: tuple[Field, ...], command: ResolvedComma
         if isinstance(env.cwds, Unknown):
             return env
     bases = [PurePosixPath("/")] if operand.startswith("/") else sorted(env.cwds)  # type: ignore[arg-type]
-    return replace(env, cwds=frozenset(logical_join(base, operand) for base in bases))
+    cwds = {logical_join(base, operand) for base in bases}
+    drive = drive_reading(operand)
+    if drive is not None:
+        cwds.add(logical_join(PurePosixPath("/"), drive))
+    return replace(env, cwds=frozenset(cwds))
+
+
+_DRIVE = re.compile(r"([A-Za-z]):(?:[/\\](.*))?", re.DOTALL)
+
+
+def drive_reading(text: str) -> str | None:
+    """The absolute path Git Bash on Windows reads `text` as, when `text` starts with a drive
+    letter: `C:/x`, `C:\\x` and `C:` mean `/c/x` and `/c/`. None for any other text.
+
+    bash elsewhere reads the same text as a relative name (a directory called `C:`), so a caller
+    keeps both readings, and the policy then judges both: an analysis that took only the relative
+    one let `cd "C:/Users/me" && rm -rf x` pass as a delete inside the workspace on Windows.
+    """
+    match = _DRIVE.fullmatch(text)
+    if match is None:
+        return None
+    rest = (match.group(2) or "").replace("\\", "/")
+    return f"/{match.group(1).lower()}/{rest}"
 
 
 def logical_join(base: PurePosixPath, path: str) -> PurePosixPath:
@@ -796,6 +818,7 @@ __all__ = [
     "WordValue",
     "assigned_value",
     "expand",
+    "drive_reading",
     "logical_join",
     "resolve",
 ]

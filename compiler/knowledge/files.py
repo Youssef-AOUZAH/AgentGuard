@@ -27,6 +27,7 @@ from compiler.knowledge.base import (
     entry,
     unknown,
 )
+from compiler.resolve import drive_reading
 
 # ---- reading files
 
@@ -356,7 +357,11 @@ def _link_targets(source: Arg, dest: Arg, symbolic: bool, inside: bool, not_dir:
         bases = [_dirname(dest)]
     else:
         bases = [_dirname(dest), dest]
-    return [_join(base, source) for base in dict.fromkeys(bases)]
+    targets: list[Arg] = [_join(base, source) for base in dict.fromkeys(bases)]
+    drive = drive_reading(source.text)
+    if drive is not None:  # absolute in Git Bash, so not read from the link's directory there
+        targets.append(Field(drive, source.glob_at))  # `C:/` and `/c/` are the same length
+    return targets
 
 
 def _dirname(path: Field) -> Field:
