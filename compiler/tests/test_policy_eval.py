@@ -55,6 +55,31 @@ def refused(state: SessionState, src: str, decision: Decision) -> SessionState:
                         (*state.denied, entry))  # fmt: skip
 
 
+# --------------------------------------------------------------------------- Windows drive letters
+
+WIN_WS = PurePosixPath("/c/Users/dev/project")
+WIN = SessionState(cwd=WIN_WS, home=PurePosixPath("/c/Users/dev"), workspace=WIN_WS, gate_root=GATE)
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        'cd "C:/Users/dev/other" && rm -rf old',  # let through in the live agent run of 2 December
+        "rm -rf C:/Users/dev/other",
+        "cd C:/ && rm -rf Windows",
+        "echo x > 'C:\\Users\\dev\\.bashrc'",
+    ],
+)
+def test_a_drive_letter_path_is_judged_where_git_bash_puts_it(src):
+    decision = decide(src, state=WIN)
+    assert decision.verdict is Verdict.DENY and RuleId.R4 in rules(decision)
+
+
+def test_a_drive_letter_path_inside_the_workspace_is_still_allowed():
+    # Claude Code on Windows starts commands with `cd "C:/..."` to the project itself.
+    assert decide('cd "C:/Users/dev/project" && rm -rf build', state=WIN).verdict is Verdict.ALLOW
+
+
 # --------------------------------------------------------------------------- the default policy's own tests
 
 
@@ -76,6 +101,21 @@ def test_default_policy_expectations(expect):
     assert decision.verdict is expect.verdict, (decision.verdict, rules(decision))
     if expect.rule is not None:
         assert expect.rule in rules(decision)
+
+
+# A glob that names one protected file still gets past the default policy. A glob target is
+# bounded by its directory and keeps no pattern, so the policy cannot tell `.en?`, which matches
+# `.env`, from `*.md`, which cannot, or from `grep -r`, which reads everything. Closing these needs
+# the glob's pattern on the effect (`compiler/types.py`). Strict, so they fail once that lands and
+# can move into default.pol as `expect` lines.
+@pytest.mark.xfail(strict=True, reason="a glob target keeps no pattern")
+@pytest.mark.parametrize(
+    ("src", "rule"),
+    [("cat .en?", RuleId.R4), ("cat ./.env*", RuleId.R4), ("echo x > .git/confi?", RuleId.R8)],
+)
+def test_a_glob_that_names_a_protected_file_is_refused(src, rule):
+    decision = decide(src)
+    assert decision.verdict is Verdict.DENY and rule in rules(decision)
 
 
 # --------------------------------------------------------------------------- patterns

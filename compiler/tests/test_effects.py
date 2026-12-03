@@ -53,6 +53,20 @@ def unknown_of(src: str, kind: EffectKind, st=None) -> bool:
     return (kind, None, Unknown) in effects(src, st)
 
 
+# --------------------------------------------------------------------------- Windows drive letters
+
+
+def test_a_drive_letter_path_keeps_both_readings():
+    assert has("rm C:/Windows/x", K.DELETE, PurePosixPath("/c/Windows/x"))
+    assert has("rm C:/Windows/x", K.DELETE, WS / "C:/Windows/x")
+    assert has("rm -r 'C:\\tmp\\old'", K.DELETE, PurePosixPath("/c/tmp/old"), Bounded)
+
+
+def test_a_symbolic_link_to_a_drive_letter_path_may_point_there():
+    target = PurePosixPath("/c/Users/dev/.ssh/id_rsa")
+    assert has("ln -s C:/Users/dev/.ssh/id_rsa k", K.READ, target, Bounded)
+
+
 # --------------------------------------------------------------------------- docs/policy-rules.md section 7
 
 
@@ -429,3 +443,41 @@ def test_relative_flag_reads_the_target_from_here():
 
 def test_a_symlink_in_an_unseen_directory_is_unknown():
     assert unknown_of('ln -s x "$D"', K.READ)
+
+
+# --------------------------------------------------------------------------- where cp, mv and ln land
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "cp evil.sh .git/hooks/pre-commit",
+        "mv evil.sh .git/hooks/pre-commit",
+        "ln -s evil.sh .git/hooks/pre-commit",
+    ],
+)
+def test_a_destination_is_written_by_name(src):
+    # Not "somewhere under .git/hooks/pre-commit": a rule about named files must hold against it.
+    assert (K.WRITE, WS / ".git" / "hooks" / "pre-commit", Known) in effects(src)
+
+
+def test_a_destination_that_may_be_a_directory_keeps_both_readings():
+    found = effects("cp a.txt b")
+    assert (K.WRITE, WS / "b", Known) in found
+    assert (K.WRITE, WS / "b" / "a.txt", Known) in found
+
+
+@pytest.mark.parametrize("src", ["cp ../x .", "cp ../x docs/", "cp -t docs ../x", "cp ../x ../y docs"])
+def test_a_destination_that_is_a_directory_is_written_inside(src):
+    writes = {path for kind, path, _ in effects(src) if kind is K.WRITE}
+    assert writes <= {WS / "x", WS / "y", WS / "docs" / "x", WS / "docs" / "y"}
+    assert WS not in writes and WS / "docs" not in writes
+
+
+def test_no_target_directory_writes_the_destination_only():
+    assert {(k, p, r) for k, p, r in effects("cp -T a b") if k is K.WRITE} == {(K.WRITE, WS / "b", Known)}
+
+
+def test_a_recursive_copy_writes_under_where_it_lands():
+    found = effects("cp -r src .")
+    assert (K.WRITE, WS / "src", Known) in found and (K.WRITE, WS / "src", Bounded) in found
