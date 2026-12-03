@@ -21,7 +21,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from compiler.parser import parse_source
-from compiler.resolve import MAX_CWDS, Field, Fields, Unresolved, logical_join, resolve
+from compiler.resolve import MAX_CWDS, Field, Fields, Unresolved, drive_reading, logical_join, resolve
 from compiler.syntax import LexError, ParseError
 from compiler.types import SessionState, Unknown
 
@@ -198,6 +198,27 @@ def test_cd_makes_pwd_and_oldpwd_unknown():
 
 def test_cd_with_cdpath_set_is_not_followed():
     assert isinstance(cwd("cd sub && ls", state(CDPATH="/elsewhere")), Unknown)
+
+
+def test_cd_to_a_drive_letter_keeps_both_readings():
+    # Git Bash on Windows reads `C:/x` as the absolute `/c/x`; bash elsewhere reads a directory
+    # named `C:`. Taking only the relative reading let a delete outside the workspace pass as one
+    # inside it.
+    assert set(cwd('cd "C:/Users/dev" && ls')) == {PurePosixPath("/c/Users/dev"), WS / "C:/Users/dev"}
+    assert set(cwd("cd 'D:\\data' && ls")) == {PurePosixPath("/d/data"), WS / "D:\\data"}
+
+
+@pytest.mark.parametrize(
+    ("text", "reading"),
+    [("C:/x", "/c/x"), ("c:\\a\\b", "/c/a/b"), ("C:", "/c/"), ("Z:/", "/z/"), ("C:/a/../b", "/c/a/../b")],
+)
+def test_drive_reading(text, reading):
+    assert drive_reading(text) == reading
+
+
+@pytest.mark.parametrize("text", ["C:x", "CC:/x", "/c/x", "x", "1:/x", ":/x", "./C:/x"])
+def test_only_a_leading_drive_letter_is_a_drive(text):
+    assert drive_reading(text) is None
 
 
 def test_absolute_cd_from_unknown_cwd_is_known_again():
