@@ -98,7 +98,7 @@ policy "workspace-confined" {
   expect deny  R8  "mv evil.sh .git/hooks/pre-commit"
   expect deny  R8  "ln -s ../../x .git/hooks/pre-push"
   expect deny  R8  "cp -t .git/hooks evil.sh"
-  expect allow     "cp ../x ."
+  expect allow     "cp lib/x ."
   expect allow     "git commit -m x"
   expect allow     "cat /etc/os-release"
   expect allow     "echo \"rm -rf /\" > log.txt"
