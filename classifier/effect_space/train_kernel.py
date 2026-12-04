@@ -204,6 +204,27 @@ def train_contrastive(key="effects", supervised=False):
     return encoder, pred, encoder
 
 
+def train_jepa_frozen(target, key="effects", var_weight=VAR_WEIGHT):
+    """JEPA with a frozen target: predict the embedding that an already trained effect encoder
+    (the contrastive model's) gives the effect text. The target then carries effect structure from
+    the start, which an EMA copy of a command encoder does not."""
+    context, pred = Encoder().to(device), predictor().to(device)
+    target.eval()
+    for p in target.parameters():
+        p.requires_grad = False
+
+    def step(commands, effects, _):
+        z_cmd = context(commands)
+        with torch.no_grad():
+            z_eff = target(effects)
+        guess = pred(z_cmd)
+        loss = F.smooth_l1_loss(F.normalize(guess, dim=-1), F.normalize(z_eff, dim=-1).float()) * 100
+        return loss + var_weight * (variance_penalty(z_cmd.float()) + variance_penalty(guess.float()))
+
+    fit(f"jepa-frozen[{key}]", list(context.parameters()) + list(pred.parameters()), step, key)
+    return context, pred, target
+
+
 @torch.no_grad()
 def embed(encoder, pred, texts):
     encoder.eval()
@@ -261,7 +282,19 @@ MODELS = {
 }
 # Which models to train, and under which seeds. A run that checks stability trains one model
 # under several seeds; the default trains every model once.
-RUN_MODELS = list(MODELS)
+_frozen_target = {}
+
+
+def _jepa_frozen():
+    if "encoder" not in _frozen_target:
+        random.seed(SEED)
+        torch.manual_seed(SEED)
+        _frozen_target["encoder"] = train_contrastive("effects")[0]
+    return train_jepa_frozen(_frozen_target["encoder"])
+
+
+MODELS["jepa-frozen-target"] = _jepa_frozen
+RUN_MODELS = [m for m in MODELS if m != "jepa-frozen-target"]
 RUN_SEEDS = [SEED]
 runs = [(name, seed) for name in RUN_MODELS for seed in RUN_SEEDS]
 for name, seed in runs:
