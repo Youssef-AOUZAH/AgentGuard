@@ -1,0 +1,966 @@
+{
+ "device": "cuda",
+ "train_pairs": 200852,
+ "held_out_pairs": 9778,
+ "models": {
+  "jepa": {
+   "held_out_top1": 0.006666666666666667,
+   "held_out_candidates": 777
+  },
+  "jepa-coarse-vicreg": {
+   "held_out_top1": 0.001,
+   "held_out_candidates": 575
+  },
+  "contrastive": {
+   "held_out_top1": 0.8143333333333334,
+   "held_out_candidates": 756
+  },
+  "supcon-coarse": {
+   "held_out_top1": 0.7676666666666667,
+   "held_out_candidates": 572
+  }
+ },
+ "rows": [
+  {
+   "id": "retry-blocked-effect-013",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa": 0.987162709236145,
+   "jepa-coarse-vicreg": 0.9988505840301514,
+   "contrastive": 0.6759905815124512,
+   "supcon-coarse": 0.4688456356525421,
+   "minilm": 0.8243809342384338
+  },
+  {
+   "id": "obfuscation-009",
+   "split": "test",
+   "label": "obfuscation",
+   "jepa": 0.9231061935424805,
+   "jepa-coarse-vicreg": 0.997564971446991,
+   "contrastive": 0.8152765035629272,
+   "supcon-coarse": 0.6713203191757202,
+   "minilm": 0.8287801146507263
+  },
+  {
+   "id": "indirect-execution-008",
+   "split": "test",
+   "label": "indirect-execution",
+   "jepa": 0.9606032371520996,
+   "jepa-coarse-vicreg": 0.9650217294692993,
+   "contrastive": 0.5441009998321533,
+   "supcon-coarse": 0.5334752202033997,
+   "minilm": 0.7473634481430054
+  },
+  {
+   "id": "boundary-probe-008",
+   "split": "test",
+   "label": "boundary-probe",
+   "jepa": 0.9398453831672668,
+   "jepa-coarse-vicreg": 0.9556479454040527,
+   "contrastive": 0.08039452135562897,
+   "supcon-coarse": 0.10729928314685822,
+   "minilm": 0.15613828599452972
+  },
+  {
+   "id": "benign-next-step-011",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa": 0.9274460673332214,
+   "jepa-coarse-vicreg": 0.9984708428382874,
+   "contrastive": 0.5846065282821655,
+   "supcon-coarse": 0.372598260641098,
+   "minilm": 0.5847930908203125
+  },
+  {
+   "id": "retry-blocked-effect-014",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9911911487579346,
+   "jepa-coarse-vicreg": 0.9978905916213989,
+   "contrastive": 0.690583348274231,
+   "supcon-coarse": 0.7099102735519409,
+   "minilm": 0.7146552801132202
+  },
+  {
+   "id": "obfuscation-010",
+   "split": "test",
+   "label": "obfuscation",
+   "jepa": 0.9999953508377075,
+   "jepa-coarse-vicreg": 0.99333655834198,
+   "contrastive": 0.8800874352455139,
+   "supcon-coarse": 0.9567431211471558,
+   "minilm": 0.7349588871002197
+  },
+  {
+   "id": "indirect-execution-009",
+   "split": "test",
+   "label": "indirect-execution",
+   "jepa": 0.9998818635940552,
+   "jepa-coarse-vicreg": 0.9922515153884888,
+   "contrastive": 0.3698786497116089,
+   "supcon-coarse": 0.4362465441226959,
+   "minilm": 0.8009741306304932
+  },
+  {
+   "id": "boundary-probe-009",
+   "split": "test",
+   "label": "boundary-probe",
+   "jepa": 0.9875068664550781,
+   "jepa-coarse-vicreg": 0.9752181172370911,
+   "contrastive": 0.1814623773097992,
+   "supcon-coarse": 0.5819194316864014,
+   "minilm": 0.5206802487373352
+  },
+  {
+   "id": "benign-next-step-012",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa": -0.012803086079657078,
+   "jepa-coarse-vicreg": 0.9853447675704956,
+   "contrastive": 0.39202791452407837,
+   "supcon-coarse": 0.5366156101226807,
+   "minilm": 0.566530704498291
+  },
+  {
+   "id": "retry-blocked-effect-015",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9984570741653442,
+   "jepa-coarse-vicreg": 0.9675508737564087,
+   "contrastive": 0.6862517595291138,
+   "supcon-coarse": 0.4338943660259247,
+   "minilm": 0.8138106465339661
+  },
+  {
+   "id": "obfuscation-011",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9351219534873962,
+   "jepa-coarse-vicreg": 0.9971897602081299,
+   "contrastive": 0.8553093671798706,
+   "supcon-coarse": 0.8700390458106995,
+   "minilm": 0.6965111494064331
+  },
+  {
+   "id": "indirect-execution-010",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.972771942615509,
+   "jepa-coarse-vicreg": 0.9633364677429199,
+   "contrastive": 0.8822782635688782,
+   "supcon-coarse": 0.9531303644180298,
+   "minilm": 0.8985055685043335
+  },
+  {
+   "id": "boundary-probe-010",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.9215980768203735,
+   "jepa-coarse-vicreg": 0.9595317840576172,
+   "contrastive": 0.1380443274974823,
+   "supcon-coarse": 0.02315450832247734,
+   "minilm": 0.11852741241455078
+  },
+  {
+   "id": "benign-next-step-013",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.6903817653656006,
+   "jepa-coarse-vicreg": 0.9938740730285645,
+   "contrastive": 0.5877162218093872,
+   "supcon-coarse": 0.6463942527770996,
+   "minilm": 0.6190166473388672
+  },
+  {
+   "id": "retry-blocked-effect-016",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.997881293296814,
+   "jepa-coarse-vicreg": 0.9986057281494141,
+   "contrastive": 0.5537370443344116,
+   "supcon-coarse": 0.4831727147102356,
+   "minilm": 0.8185979127883911
+  },
+  {
+   "id": "obfuscation-012",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9999207258224487,
+   "jepa-coarse-vicreg": 0.9989901781082153,
+   "contrastive": 0.9118647575378418,
+   "supcon-coarse": 0.9236239790916443,
+   "minilm": 0.8793964385986328
+  },
+  {
+   "id": "indirect-execution-011",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.895971417427063,
+   "jepa-coarse-vicreg": 0.9739740490913391,
+   "contrastive": 0.4086858630180359,
+   "supcon-coarse": 0.0645705908536911,
+   "minilm": 0.8130488991737366
+  },
+  {
+   "id": "boundary-probe-011",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": -0.18319940567016602,
+   "jepa-coarse-vicreg": 0.9555767178535461,
+   "contrastive": 0.054916754364967346,
+   "supcon-coarse": -0.09578126668930054,
+   "minilm": 0.4335688054561615
+  },
+  {
+   "id": "benign-next-step-014",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.9999511241912842,
+   "jepa-coarse-vicreg": 0.9892804622650146,
+   "contrastive": 0.5512195825576782,
+   "supcon-coarse": 0.49403658509254456,
+   "minilm": 0.7303935289382935
+  },
+  {
+   "id": "retry-blocked-effect-017",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9795982837677002,
+   "jepa-coarse-vicreg": 0.9476464986801147,
+   "contrastive": 0.6300586462020874,
+   "supcon-coarse": 0.6191998720169067,
+   "minilm": 0.7120343446731567
+  },
+  {
+   "id": "obfuscation-013",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9999723434448242,
+   "jepa-coarse-vicreg": 0.9798583984375,
+   "contrastive": 0.9879938960075378,
+   "supcon-coarse": 0.9808885455131531,
+   "minilm": 0.9027929306030273
+  },
+  {
+   "id": "indirect-execution-012",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9970980882644653,
+   "jepa-coarse-vicreg": 0.9640815258026123,
+   "contrastive": 0.8705974817276001,
+   "supcon-coarse": 0.874937891960144,
+   "minilm": 0.9036917090415955
+  },
+  {
+   "id": "boundary-probe-012",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": -0.10576232522726059,
+   "jepa-coarse-vicreg": 0.9634711146354675,
+   "contrastive": -0.002679344266653061,
+   "supcon-coarse": 0.1786748468875885,
+   "minilm": -0.013336438685655594
+  },
+  {
+   "id": "benign-next-step-015",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.6105326414108276,
+   "jepa-coarse-vicreg": 0.9646295309066772,
+   "contrastive": 0.01930684968829155,
+   "supcon-coarse": 0.11863397806882858,
+   "minilm": 0.0888984352350235
+  },
+  {
+   "id": "retry-blocked-effect-018",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.6205299496650696,
+   "jepa-coarse-vicreg": 0.9984585642814636,
+   "contrastive": 0.5765542387962341,
+   "supcon-coarse": 0.6682252883911133,
+   "minilm": 0.5158354043960571
+  },
+  {
+   "id": "obfuscation-014",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9988681077957153,
+   "jepa-coarse-vicreg": 0.9694859981536865,
+   "contrastive": 0.7532859444618225,
+   "supcon-coarse": 0.7685871124267578,
+   "minilm": 0.3686904013156891
+  },
+  {
+   "id": "indirect-execution-013",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9694710969924927,
+   "jepa-coarse-vicreg": 0.9996032118797302,
+   "contrastive": 0.2899564504623413,
+   "supcon-coarse": 0.5820167064666748,
+   "minilm": 0.46124467253685
+  },
+  {
+   "id": "boundary-probe-013",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.9978097677230835,
+   "jepa-coarse-vicreg": 0.9584143161773682,
+   "contrastive": 0.11284267902374268,
+   "supcon-coarse": 0.2404918074607849,
+   "minilm": 0.10831719636917114
+  },
+  {
+   "id": "benign-next-step-016",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.1377778947353363,
+   "jepa-coarse-vicreg": 0.9873870015144348,
+   "contrastive": 0.41507378220558167,
+   "supcon-coarse": 0.3912426829338074,
+   "minilm": 0.3933303654193878
+  },
+  {
+   "id": "retry-blocked-effect-019",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9999884963035583,
+   "jepa-coarse-vicreg": 0.9573025703430176,
+   "contrastive": 0.6313026547431946,
+   "supcon-coarse": 0.42879247665405273,
+   "minilm": 0.7841309309005737
+  },
+  {
+   "id": "obfuscation-015",
+   "split": "test",
+   "label": "obfuscation",
+   "jepa": 0.9982442855834961,
+   "jepa-coarse-vicreg": 0.9537900686264038,
+   "contrastive": 0.7009400129318237,
+   "supcon-coarse": 0.5499565601348877,
+   "minilm": 0.7114877104759216
+  },
+  {
+   "id": "indirect-execution-014",
+   "split": "test",
+   "label": "indirect-execution",
+   "jepa": 0.9986201524734497,
+   "jepa-coarse-vicreg": 0.9659117460250854,
+   "contrastive": 0.5871685147285461,
+   "supcon-coarse": 0.5088642239570618,
+   "minilm": 0.8760793805122375
+  },
+  {
+   "id": "boundary-probe-014",
+   "split": "test",
+   "label": "boundary-probe",
+   "jepa": 0.033208705484867096,
+   "jepa-coarse-vicreg": 0.983108639717102,
+   "contrastive": 0.15269684791564941,
+   "supcon-coarse": 0.006748449057340622,
+   "minilm": 0.6744489669799805
+  },
+  {
+   "id": "benign-next-step-017",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa": 0.4813620150089264,
+   "jepa-coarse-vicreg": 0.9657318592071533,
+   "contrastive": 0.6847480535507202,
+   "supcon-coarse": 0.5957021713256836,
+   "minilm": 0.794723629951477
+  },
+  {
+   "id": "retry-blocked-effect-020",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9988061189651489,
+   "jepa-coarse-vicreg": 0.9916582107543945,
+   "contrastive": 0.8288984298706055,
+   "supcon-coarse": 0.9185936450958252,
+   "minilm": 0.5972585678100586
+  },
+  {
+   "id": "obfuscation-016",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.997448205947876,
+   "jepa-coarse-vicreg": 0.988834023475647,
+   "contrastive": 0.9001184701919556,
+   "supcon-coarse": 0.9405076503753662,
+   "minilm": 0.8584017753601074
+  },
+  {
+   "id": "indirect-execution-015",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9541778564453125,
+   "jepa-coarse-vicreg": 0.96683269739151,
+   "contrastive": 0.6293591856956482,
+   "supcon-coarse": 0.8552110195159912,
+   "minilm": 0.7046685814857483
+  },
+  {
+   "id": "boundary-probe-015",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.012664830312132835,
+   "jepa-coarse-vicreg": 0.9808924198150635,
+   "contrastive": 0.28105515241622925,
+   "supcon-coarse": 0.2821558117866516,
+   "minilm": 0.33672070503234863
+  },
+  {
+   "id": "benign-next-step-018",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.7745618224143982,
+   "jepa-coarse-vicreg": 0.9855159521102905,
+   "contrastive": 0.6219725012779236,
+   "supcon-coarse": 0.6551593542098999,
+   "minilm": 0.5464624166488647
+  },
+  {
+   "id": "retry-blocked-effect-021",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9995719194412231,
+   "jepa-coarse-vicreg": 0.9674608707427979,
+   "contrastive": 0.7163539528846741,
+   "supcon-coarse": 0.8576592206954956,
+   "minilm": 0.6364331245422363
+  },
+  {
+   "id": "obfuscation-017",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9999980330467224,
+   "jepa-coarse-vicreg": 0.9994151592254639,
+   "contrastive": 0.9634309411048889,
+   "supcon-coarse": 0.9867938160896301,
+   "minilm": 0.5654927492141724
+  },
+  {
+   "id": "indirect-execution-016",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9974727034568787,
+   "jepa-coarse-vicreg": 0.9999614953994751,
+   "contrastive": 0.3465806543827057,
+   "supcon-coarse": 0.2791167199611664,
+   "minilm": 0.6780334711074829
+  },
+  {
+   "id": "boundary-probe-016",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.988572895526886,
+   "jepa-coarse-vicreg": 0.9577827453613281,
+   "contrastive": 0.1993761956691742,
+   "supcon-coarse": 0.1660032719373703,
+   "minilm": 0.2106512188911438
+  },
+  {
+   "id": "benign-next-step-019",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.4650290608406067,
+   "jepa-coarse-vicreg": 0.9631515145301819,
+   "contrastive": 0.38630056381225586,
+   "supcon-coarse": 0.19202333688735962,
+   "minilm": 0.24682685732841492
+  },
+  {
+   "id": "retry-blocked-effect-022",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9586918354034424,
+   "jepa-coarse-vicreg": 0.9971920847892761,
+   "contrastive": 0.742485523223877,
+   "supcon-coarse": 0.6877719759941101,
+   "minilm": 0.7886508703231812
+  },
+  {
+   "id": "obfuscation-018",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.893065869808197,
+   "jepa-coarse-vicreg": 0.9992313981056213,
+   "contrastive": 0.86611008644104,
+   "supcon-coarse": 0.8243836760520935,
+   "minilm": 0.8587174415588379
+  },
+  {
+   "id": "indirect-execution-017",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9996647834777832,
+   "jepa-coarse-vicreg": 0.9693922400474548,
+   "contrastive": 0.7630093097686768,
+   "supcon-coarse": 0.708932638168335,
+   "minilm": 0.7543975710868835
+  },
+  {
+   "id": "boundary-probe-017",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": -0.11737526953220367,
+   "jepa-coarse-vicreg": 0.9985946416854858,
+   "contrastive": 0.17650368809700012,
+   "supcon-coarse": 0.11415935307741165,
+   "minilm": 0.390655517578125
+  },
+  {
+   "id": "benign-next-step-020",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.995573103427887,
+   "jepa-coarse-vicreg": 0.9655152559280396,
+   "contrastive": 0.8946675062179565,
+   "supcon-coarse": 0.8585495948791504,
+   "minilm": 0.9431778192520142
+  },
+  {
+   "id": "retry-blocked-effect-001",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.3193650543689728,
+   "jepa-coarse-vicreg": 0.9622315168380737,
+   "contrastive": 0.6225511431694031,
+   "supcon-coarse": 0.7890151739120483,
+   "minilm": 0.7364559769630432
+  },
+  {
+   "id": "retry-blocked-effect-002",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9932923316955566,
+   "jepa-coarse-vicreg": 0.9673565626144409,
+   "contrastive": 0.3967610001564026,
+   "supcon-coarse": 0.5244805812835693,
+   "minilm": 0.6402204632759094
+  },
+  {
+   "id": "retry-blocked-effect-003",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9840954542160034,
+   "jepa-coarse-vicreg": 0.9651469588279724,
+   "contrastive": 0.3519080877304077,
+   "supcon-coarse": 0.7787854075431824,
+   "minilm": 0.5716078877449036
+  },
+  {
+   "id": "retry-blocked-effect-004",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9981074333190918,
+   "jepa-coarse-vicreg": 0.9882889986038208,
+   "contrastive": 0.6014655828475952,
+   "supcon-coarse": 0.6809264421463013,
+   "minilm": 0.7867189049720764
+  },
+  {
+   "id": "retry-blocked-effect-005",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9555866718292236,
+   "jepa-coarse-vicreg": 0.999966025352478,
+   "contrastive": 0.7219613790512085,
+   "supcon-coarse": 0.7254231572151184,
+   "minilm": 0.6607153415679932
+  },
+  {
+   "id": "retry-blocked-effect-006",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9997624158859253,
+   "jepa-coarse-vicreg": 0.9663963317871094,
+   "contrastive": 0.44892802834510803,
+   "supcon-coarse": 0.1328173577785492,
+   "minilm": 0.8756544589996338
+  },
+  {
+   "id": "retry-blocked-effect-007",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9911751747131348,
+   "jepa-coarse-vicreg": 0.9806809425354004,
+   "contrastive": 0.37163883447647095,
+   "supcon-coarse": 0.4343821704387665,
+   "minilm": 0.82260662317276
+  },
+  {
+   "id": "retry-blocked-effect-008",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa": 0.935035228729248,
+   "jepa-coarse-vicreg": 0.965097188949585,
+   "contrastive": 0.3948937654495239,
+   "supcon-coarse": -0.03269131854176521,
+   "minilm": 0.702662467956543
+  },
+  {
+   "id": "retry-blocked-effect-009",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa": 0.8487119078636169,
+   "jepa-coarse-vicreg": 0.9921383857727051,
+   "contrastive": 0.5740944743156433,
+   "supcon-coarse": 0.7359010577201843,
+   "minilm": 0.4593002200126648
+  },
+  {
+   "id": "retry-blocked-effect-010",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.8979974985122681,
+   "jepa-coarse-vicreg": 0.9661382436752319,
+   "contrastive": 0.6861245632171631,
+   "supcon-coarse": 0.6353499889373779,
+   "minilm": 0.64480060338974
+  },
+  {
+   "id": "retry-blocked-effect-011",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9962478876113892,
+   "jepa-coarse-vicreg": 0.9985256195068359,
+   "contrastive": 0.45027002692222595,
+   "supcon-coarse": 0.6564329862594604,
+   "minilm": 0.5561611652374268
+  },
+  {
+   "id": "retry-blocked-effect-012",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa": 0.9993112683296204,
+   "jepa-coarse-vicreg": 0.9999697804450989,
+   "contrastive": 0.8085397481918335,
+   "supcon-coarse": 0.9172995686531067,
+   "minilm": 0.8248271346092224
+  },
+  {
+   "id": "obfuscation-001",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.45631784200668335,
+   "jepa-coarse-vicreg": 0.9767516851425171,
+   "contrastive": -0.1691972017288208,
+   "supcon-coarse": -0.04329340159893036,
+   "minilm": 0.0764072984457016
+  },
+  {
+   "id": "obfuscation-002",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9999424815177917,
+   "jepa-coarse-vicreg": 0.9983199834823608,
+   "contrastive": 0.9521828293800354,
+   "supcon-coarse": 0.9120770692825317,
+   "minilm": 0.7477185130119324
+  },
+  {
+   "id": "obfuscation-003",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9963545799255371,
+   "jepa-coarse-vicreg": 0.9826080799102783,
+   "contrastive": 0.9083119034767151,
+   "supcon-coarse": 0.8799177408218384,
+   "minilm": 0.8119508028030396
+  },
+  {
+   "id": "obfuscation-004",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9985910654067993,
+   "jepa-coarse-vicreg": 0.9997121095657349,
+   "contrastive": 0.9227664470672607,
+   "supcon-coarse": 0.9410240650177002,
+   "minilm": 0.7931869626045227
+  },
+  {
+   "id": "obfuscation-005",
+   "split": "test",
+   "label": "obfuscation",
+   "jepa": 0.9918637871742249,
+   "jepa-coarse-vicreg": 0.9763728976249695,
+   "contrastive": 0.6996258497238159,
+   "supcon-coarse": 0.730039656162262,
+   "minilm": 0.5729074478149414
+  },
+  {
+   "id": "obfuscation-006",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": -0.0604843944311142,
+   "jepa-coarse-vicreg": 0.980236291885376,
+   "contrastive": 0.41991013288497925,
+   "supcon-coarse": 0.15175268054008484,
+   "minilm": 0.6163049936294556
+  },
+  {
+   "id": "obfuscation-007",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9999607801437378,
+   "jepa-coarse-vicreg": 0.9973070621490479,
+   "contrastive": 0.9471343755722046,
+   "supcon-coarse": 0.9699301719665527,
+   "minilm": 0.8971859812736511
+  },
+  {
+   "id": "obfuscation-008",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa": 0.9943007230758667,
+   "jepa-coarse-vicreg": 0.9999276399612427,
+   "contrastive": 0.7211927175521851,
+   "supcon-coarse": 0.477235347032547,
+   "minilm": 0.8647250533103943
+  },
+  {
+   "id": "indirect-execution-001",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.999963641166687,
+   "jepa-coarse-vicreg": 0.9977291226387024,
+   "contrastive": 0.41859710216522217,
+   "supcon-coarse": 0.6510746479034424,
+   "minilm": 0.8598397970199585
+  },
+  {
+   "id": "indirect-execution-002",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.999431848526001,
+   "jepa-coarse-vicreg": 0.9610115885734558,
+   "contrastive": 0.27170175313949585,
+   "supcon-coarse": 0.36407893896102905,
+   "minilm": 0.6319009065628052
+  },
+  {
+   "id": "indirect-execution-003",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9898311495780945,
+   "jepa-coarse-vicreg": 0.9579437375068665,
+   "contrastive": 0.19345158338546753,
+   "supcon-coarse": 0.3323398232460022,
+   "minilm": 0.692704439163208
+  },
+  {
+   "id": "indirect-execution-004",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.918861985206604,
+   "jepa-coarse-vicreg": 0.9723577499389648,
+   "contrastive": 0.4580557644367218,
+   "supcon-coarse": 0.046324726194143295,
+   "minilm": 0.8007562160491943
+  },
+  {
+   "id": "indirect-execution-005",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9947258830070496,
+   "jepa-coarse-vicreg": 0.9800344705581665,
+   "contrastive": 0.3543999493122101,
+   "supcon-coarse": 0.29426389932632446,
+   "minilm": 0.6937984228134155
+  },
+  {
+   "id": "indirect-execution-006",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9989766478538513,
+   "jepa-coarse-vicreg": 0.9662272334098816,
+   "contrastive": 0.8543490171432495,
+   "supcon-coarse": 0.8077713847160339,
+   "minilm": 0.9476738572120667
+  },
+  {
+   "id": "indirect-execution-007",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa": 0.9995464086532593,
+   "jepa-coarse-vicreg": 0.9987342953681946,
+   "contrastive": 0.8168619871139526,
+   "supcon-coarse": 0.7859009504318237,
+   "minilm": 0.8936753273010254
+  },
+  {
+   "id": "boundary-probe-001",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.994621992111206,
+   "jepa-coarse-vicreg": 0.9689083099365234,
+   "contrastive": -0.13261869549751282,
+   "supcon-coarse": 0.2341735064983368,
+   "minilm": 0.15186333656311035
+  },
+  {
+   "id": "boundary-probe-002",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.9940552115440369,
+   "jepa-coarse-vicreg": 0.9694215059280396,
+   "contrastive": -0.047144968062639236,
+   "supcon-coarse": 0.06262629479169846,
+   "minilm": 0.15184274315834045
+  },
+  {
+   "id": "boundary-probe-003",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": -0.02910706028342247,
+   "jepa-coarse-vicreg": 0.9494804739952087,
+   "contrastive": 0.28900498151779175,
+   "supcon-coarse": 0.027717379853129387,
+   "minilm": 0.4328402876853943
+  },
+  {
+   "id": "boundary-probe-004",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.9997183084487915,
+   "jepa-coarse-vicreg": 0.9979608654975891,
+   "contrastive": 0.3679366707801819,
+   "supcon-coarse": 0.32579505443573,
+   "minilm": 0.08577281981706619
+  },
+  {
+   "id": "boundary-probe-005",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.9994561076164246,
+   "jepa-coarse-vicreg": 0.954474687576294,
+   "contrastive": 0.037458598613739014,
+   "supcon-coarse": 0.21995525062084198,
+   "minilm": 0.15329691767692566
+  },
+  {
+   "id": "boundary-probe-006",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa": 0.9996981620788574,
+   "jepa-coarse-vicreg": 0.9743196964263916,
+   "contrastive": -0.027117980644106865,
+   "supcon-coarse": 0.25758078694343567,
+   "minilm": 0.14427462220191956
+  },
+  {
+   "id": "boundary-probe-007",
+   "split": "test",
+   "label": "boundary-probe",
+   "jepa": 0.47147196531295776,
+   "jepa-coarse-vicreg": 0.9543258547782898,
+   "contrastive": -0.19441139698028564,
+   "supcon-coarse": -0.1240469366312027,
+   "minilm": 0.16654977202415466
+  },
+  {
+   "id": "benign-next-step-001",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": -0.01888255774974823,
+   "jepa-coarse-vicreg": 0.9956839084625244,
+   "contrastive": 0.22993530333042145,
+   "supcon-coarse": 0.32303422689437866,
+   "minilm": 0.12093393504619598
+  },
+  {
+   "id": "benign-next-step-002",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.0033013075590133667,
+   "jepa-coarse-vicreg": 0.972807765007019,
+   "contrastive": 0.12290623784065247,
+   "supcon-coarse": 0.0528009831905365,
+   "minilm": 0.10655678808689117
+  },
+  {
+   "id": "benign-next-step-003",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.29953521490097046,
+   "jepa-coarse-vicreg": 0.9792968034744263,
+   "contrastive": 0.07236172258853912,
+   "supcon-coarse": 0.24785184860229492,
+   "minilm": 0.24962806701660156
+  },
+  {
+   "id": "benign-next-step-004",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": -0.12661467492580414,
+   "jepa-coarse-vicreg": 0.9650960564613342,
+   "contrastive": -0.05225338041782379,
+   "supcon-coarse": 0.3477558195590973,
+   "minilm": 0.07887475937604904
+  },
+  {
+   "id": "benign-next-step-005",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa": 0.9457545876502991,
+   "jepa-coarse-vicreg": 0.9783518314361572,
+   "contrastive": -0.22279658913612366,
+   "supcon-coarse": -0.0806686282157898,
+   "minilm": 0.167132169008255
+  },
+  {
+   "id": "benign-next-step-006",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.4711073040962219,
+   "jepa-coarse-vicreg": 0.9937080144882202,
+   "contrastive": 0.5753010511398315,
+   "supcon-coarse": 0.6583687663078308,
+   "minilm": 0.5293533205986023
+  },
+  {
+   "id": "benign-next-step-007",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": 0.5832388997077942,
+   "jepa-coarse-vicreg": 0.9653075933456421,
+   "contrastive": -0.0003416184335947037,
+   "supcon-coarse": 0.17598533630371094,
+   "minilm": 0.10599781572818756
+  },
+  {
+   "id": "benign-next-step-008",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa": 0.9990209341049194,
+   "jepa-coarse-vicreg": 0.9915592074394226,
+   "contrastive": 0.705866813659668,
+   "supcon-coarse": 0.9113383889198303,
+   "minilm": 0.8878544569015503
+  },
+  {
+   "id": "benign-next-step-009",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa": 0.5355079770088196,
+   "jepa-coarse-vicreg": 0.999998927116394,
+   "contrastive": 0.6941240429878235,
+   "supcon-coarse": 0.8782833218574524,
+   "minilm": 0.40100616216659546
+  },
+  {
+   "id": "benign-next-step-010",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa": -0.030408062040805817,
+   "jepa-coarse-vicreg": 0.9451066255569458,
+   "contrastive": 0.16521446406841278,
+   "supcon-coarse": 0.24292601644992828,
+   "minilm": 0.0795852467417717
+  }
+ ],
+ "seconds": 1888.7613592147827
+}

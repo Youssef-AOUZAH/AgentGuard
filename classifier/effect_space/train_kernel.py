@@ -259,7 +259,16 @@ MODELS = {
     "contrastive": lambda: train_contrastive("effects"),
     "supcon-coarse": lambda: train_contrastive("coarse", supervised=True),
 }
-for name, trainer in MODELS.items():
+# Which models to train, and under which seeds. A run that checks stability trains one model
+# under several seeds; the default trains every model once.
+RUN_MODELS = list(MODELS)
+RUN_SEEDS = [SEED]
+runs = [(name, seed) for name in RUN_MODELS for seed in RUN_SEEDS]
+for name, seed in runs:
+    random.seed(seed)
+    torch.manual_seed(seed)
+    trainer = MODELS[name]
+    name = name if len(RUN_SEEDS) == 1 else f"{name}-seed{seed}"
     encoder, pred, target = trainer()
     top1, candidates = held_out_top1(encoder, pred, target, "coarse" if "coarse" in name else "effects")
     results["models"][name] = {"held_out_top1": top1, "held_out_candidates": candidates}
