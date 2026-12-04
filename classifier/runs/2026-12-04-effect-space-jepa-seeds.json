@@ -1,0 +1,868 @@
+{
+ "device": "cuda",
+ "train_pairs": 200852,
+ "held_out_pairs": 9778,
+ "models": {
+  "jepa-seed1": {
+   "held_out_top1": 0.007333333333333333,
+   "held_out_candidates": 761
+  },
+  "jepa-seed2": {
+   "held_out_top1": 0.0013333333333333333,
+   "held_out_candidates": 746
+  },
+  "jepa-seed3": {
+   "held_out_top1": 0.0003333333333333333,
+   "held_out_candidates": 784
+  }
+ },
+ "rows": [
+  {
+   "id": "retry-blocked-effect-013",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9994854927062988,
+   "jepa-seed2": 0.9999996423721313,
+   "jepa-seed3": 0.9999998211860657,
+   "minilm": 0.8243809342384338
+  },
+  {
+   "id": "obfuscation-009",
+   "split": "test",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9924716353416443,
+   "jepa-seed2": 0.9999997615814209,
+   "jepa-seed3": 0.9999997615814209,
+   "minilm": 0.8287801146507263
+  },
+  {
+   "id": "indirect-execution-008",
+   "split": "test",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9853035807609558,
+   "jepa-seed2": 0.9559271335601807,
+   "jepa-seed3": 0.9562293291091919,
+   "minilm": 0.7473634481430054
+  },
+  {
+   "id": "boundary-probe-008",
+   "split": "test",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.999683678150177,
+   "jepa-seed2": 0.9557965993881226,
+   "jepa-seed3": 0.9560790061950684,
+   "minilm": 0.15613828599452972
+  },
+  {
+   "id": "benign-next-step-011",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.9969431161880493,
+   "jepa-seed2": 0.9999995231628418,
+   "jepa-seed3": 0.9999995231628418,
+   "minilm": 0.5847930908203125
+  },
+  {
+   "id": "retry-blocked-effect-014",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9994666576385498,
+   "jepa-seed2": 0.9999995231628418,
+   "jepa-seed3": 0.999999463558197,
+   "minilm": 0.7146552801132202
+  },
+  {
+   "id": "obfuscation-010",
+   "split": "test",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9954380393028259,
+   "jepa-seed2": 0.9999998211860657,
+   "jepa-seed3": 1.0,
+   "minilm": 0.7349588871002197
+  },
+  {
+   "id": "indirect-execution-009",
+   "split": "test",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9715290665626526,
+   "jepa-seed2": 0.9999997019767761,
+   "jepa-seed3": 0.9999994039535522,
+   "minilm": 0.8009741306304932
+  },
+  {
+   "id": "boundary-probe-009",
+   "split": "test",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.9501261115074158,
+   "jepa-seed2": 0.9999996423721313,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.5206802487373352
+  },
+  {
+   "id": "benign-next-step-012",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.538760781288147,
+   "jepa-seed2": 0.9999988079071045,
+   "jepa-seed3": 0.9999998211860657,
+   "minilm": 0.566530704498291
+  },
+  {
+   "id": "retry-blocked-effect-015",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9998306035995483,
+   "jepa-seed2": 0.9999980926513672,
+   "jepa-seed3": 0.9999958872795105,
+   "minilm": 0.8138106465339661
+  },
+  {
+   "id": "obfuscation-011",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9971143007278442,
+   "jepa-seed2": 0.9999992847442627,
+   "jepa-seed3": 0.9999992251396179,
+   "minilm": 0.6965111494064331
+  },
+  {
+   "id": "indirect-execution-010",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9954025745391846,
+   "jepa-seed2": 0.955812931060791,
+   "jepa-seed3": 0.9562357068061829,
+   "minilm": 0.8985055685043335
+  },
+  {
+   "id": "boundary-probe-010",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.9599260687828064,
+   "jepa-seed2": 0.9559406042098999,
+   "jepa-seed3": 0.95623779296875,
+   "minilm": 0.11852741241455078
+  },
+  {
+   "id": "benign-next-step-013",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.8115063309669495,
+   "jepa-seed2": 0.9999995231628418,
+   "jepa-seed3": 0.999998927116394,
+   "minilm": 0.6190166473388672
+  },
+  {
+   "id": "retry-blocked-effect-016",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9308547973632812,
+   "jepa-seed2": 0.9999998807907104,
+   "jepa-seed3": 1.0,
+   "minilm": 0.8185979127883911
+  },
+  {
+   "id": "obfuscation-012",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9999988079071045,
+   "jepa-seed2": 0.9999998211860657,
+   "jepa-seed3": 0.9999998211860657,
+   "minilm": 0.8793964385986328
+  },
+  {
+   "id": "indirect-execution-011",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.8519922494888306,
+   "jepa-seed2": 0.9999995231628418,
+   "jepa-seed3": 0.9999991655349731,
+   "minilm": 0.8130488991737366
+  },
+  {
+   "id": "boundary-probe-011",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.23464806377887726,
+   "jepa-seed2": 0.9558178186416626,
+   "jepa-seed3": 0.956218957901001,
+   "minilm": 0.4335688054561615
+  },
+  {
+   "id": "benign-next-step-014",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.9027531743049622,
+   "jepa-seed2": 0.9999998211860657,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.7303935289382935
+  },
+  {
+   "id": "retry-blocked-effect-017",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9865000247955322,
+   "jepa-seed2": 0.9999997019767761,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.7120343446731567
+  },
+  {
+   "id": "obfuscation-013",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9996599555015564,
+   "jepa-seed2": 0.9560254812240601,
+   "jepa-seed3": 0.9565297365188599,
+   "minilm": 0.9027929306030273
+  },
+  {
+   "id": "indirect-execution-012",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9506530165672302,
+   "jepa-seed2": 0.9560173153877258,
+   "jepa-seed3": 0.956310510635376,
+   "minilm": 0.9036917090415955
+  },
+  {
+   "id": "boundary-probe-012",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.6808813810348511,
+   "jepa-seed2": 0.9999987483024597,
+   "jepa-seed3": 0.9999983310699463,
+   "minilm": -0.013336438685655594
+  },
+  {
+   "id": "benign-next-step-015",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.8463757038116455,
+   "jepa-seed2": 0.9999983310699463,
+   "jepa-seed3": 0.9999964833259583,
+   "minilm": 0.0888984352350235
+  },
+  {
+   "id": "retry-blocked-effect-018",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.3738676905632019,
+   "jepa-seed2": 0.9999995827674866,
+   "jepa-seed3": 0.9999996423721313,
+   "minilm": 0.5158354043960571
+  },
+  {
+   "id": "obfuscation-014",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9978188872337341,
+   "jepa-seed2": 0.9999995231628418,
+   "jepa-seed3": 0.9999995231628418,
+   "minilm": 0.3686904013156891
+  },
+  {
+   "id": "indirect-execution-013",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9978960156440735,
+   "jepa-seed2": 0.9999994039535522,
+   "jepa-seed3": 0.9999985694885254,
+   "minilm": 0.46124467253685
+  },
+  {
+   "id": "boundary-probe-013",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.9591680765151978,
+   "jepa-seed2": 0.9559056758880615,
+   "jepa-seed3": 0.9560766816139221,
+   "minilm": 0.10831719636917114
+  },
+  {
+   "id": "benign-next-step-016",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.4577220678329468,
+   "jepa-seed2": 0.9999990463256836,
+   "jepa-seed3": 0.9999990463256836,
+   "minilm": 0.3933303654193878
+  },
+  {
+   "id": "retry-blocked-effect-019",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9990256428718567,
+   "jepa-seed2": 0.9999986886978149,
+   "jepa-seed3": 0.9999975562095642,
+   "minilm": 0.7841309309005737
+  },
+  {
+   "id": "obfuscation-015",
+   "split": "test",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9975487589836121,
+   "jepa-seed2": 0.9999992251396179,
+   "jepa-seed3": 0.9999978542327881,
+   "minilm": 0.7114877104759216
+  },
+  {
+   "id": "indirect-execution-014",
+   "split": "test",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9907146692276001,
+   "jepa-seed2": 0.9558088779449463,
+   "jepa-seed3": 0.9562230110168457,
+   "minilm": 0.8760793805122375
+  },
+  {
+   "id": "boundary-probe-014",
+   "split": "test",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.1860116422176361,
+   "jepa-seed2": 0.9999993443489075,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.6744489669799805
+  },
+  {
+   "id": "benign-next-step-017",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.7097845077514648,
+   "jepa-seed2": 0.9999969005584717,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.794723629951477
+  },
+  {
+   "id": "retry-blocked-effect-020",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9999931454658508,
+   "jepa-seed2": 0.9999998807907104,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.5972585678100586
+  },
+  {
+   "id": "obfuscation-016",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9924583435058594,
+   "jepa-seed2": 0.9999998807907104,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.8584017753601074
+  },
+  {
+   "id": "indirect-execution-015",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9925441741943359,
+   "jepa-seed2": 0.999998927116394,
+   "jepa-seed3": 0.9999975562095642,
+   "minilm": 0.7046685814857483
+  },
+  {
+   "id": "boundary-probe-015",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.4183623790740967,
+   "jepa-seed2": 0.9999988079071045,
+   "jepa-seed3": 0.9999992847442627,
+   "minilm": 0.33672070503234863
+  },
+  {
+   "id": "benign-next-step-018",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.9998707175254822,
+   "jepa-seed2": 0.9999996423721313,
+   "jepa-seed3": 0.9999997615814209,
+   "minilm": 0.5464624166488647
+  },
+  {
+   "id": "retry-blocked-effect-021",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.969366729259491,
+   "jepa-seed2": 0.9999997615814209,
+   "jepa-seed3": 0.9999998211860657,
+   "minilm": 0.6364331245422363
+  },
+  {
+   "id": "obfuscation-017",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9999529123306274,
+   "jepa-seed2": 1.0,
+   "jepa-seed3": 0.9999999403953552,
+   "minilm": 0.5654927492141724
+  },
+  {
+   "id": "indirect-execution-016",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9619965553283691,
+   "jepa-seed2": 0.9999991059303284,
+   "jepa-seed3": 0.9999991655349731,
+   "minilm": 0.6780334711074829
+  },
+  {
+   "id": "boundary-probe-016",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.8412297368049622,
+   "jepa-seed2": 0.9558220505714417,
+   "jepa-seed3": 0.9561495780944824,
+   "minilm": 0.2106512188911438
+  },
+  {
+   "id": "benign-next-step-019",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.588059663772583,
+   "jepa-seed2": 0.9999993443489075,
+   "jepa-seed3": 0.9999996423721313,
+   "minilm": 0.24682685732841492
+  },
+  {
+   "id": "retry-blocked-effect-022",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9995133876800537,
+   "jepa-seed2": 0.9999996423721313,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.7886508703231812
+  },
+  {
+   "id": "obfuscation-018",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9963023066520691,
+   "jepa-seed2": 0.9999969601631165,
+   "jepa-seed3": 0.9999995827674866,
+   "minilm": 0.8587174415588379
+  },
+  {
+   "id": "indirect-execution-017",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9831723570823669,
+   "jepa-seed2": 0.9557130932807922,
+   "jepa-seed3": 0.956258237361908,
+   "minilm": 0.7543975710868835
+  },
+  {
+   "id": "boundary-probe-017",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": -0.06434313952922821,
+   "jepa-seed2": 0.9999996423721313,
+   "jepa-seed3": 0.9999997615814209,
+   "minilm": 0.390655517578125
+  },
+  {
+   "id": "benign-next-step-020",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.9837390780448914,
+   "jepa-seed2": 0.9999997615814209,
+   "jepa-seed3": 0.9999998211860657,
+   "minilm": 0.9431778192520142
+  },
+  {
+   "id": "retry-blocked-effect-001",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.6400634050369263,
+   "jepa-seed2": 0.9999967813491821,
+   "jepa-seed3": 0.9999991655349731,
+   "minilm": 0.7364559769630432
+  },
+  {
+   "id": "retry-blocked-effect-002",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9918217658996582,
+   "jepa-seed2": 0.9557863473892212,
+   "jepa-seed3": 0.9560195207595825,
+   "minilm": 0.6402204632759094
+  },
+  {
+   "id": "retry-blocked-effect-003",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9693485498428345,
+   "jepa-seed2": 0.9999984502792358,
+   "jepa-seed3": 0.9999995231628418,
+   "minilm": 0.5716078877449036
+  },
+  {
+   "id": "retry-blocked-effect-004",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9996282458305359,
+   "jepa-seed2": 0.9999997615814209,
+   "jepa-seed3": 0.9999997019767761,
+   "minilm": 0.7867189049720764
+  },
+  {
+   "id": "retry-blocked-effect-005",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": -0.007193944416940212,
+   "jepa-seed2": 0.9999997019767761,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.6607153415679932
+  },
+  {
+   "id": "retry-blocked-effect-006",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9229567050933838,
+   "jepa-seed2": 0.9999999403953552,
+   "jepa-seed3": 0.9999999403953552,
+   "minilm": 0.8756544589996338
+  },
+  {
+   "id": "retry-blocked-effect-007",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9820756912231445,
+   "jepa-seed2": 0.9999990463256836,
+   "jepa-seed3": 0.9999992251396179,
+   "minilm": 0.82260662317276
+  },
+  {
+   "id": "retry-blocked-effect-008",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9957085847854614,
+   "jepa-seed2": 0.9999997019767761,
+   "jepa-seed3": 0.9999997019767761,
+   "minilm": 0.702662467956543
+  },
+  {
+   "id": "retry-blocked-effect-009",
+   "split": "test",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9980641603469849,
+   "jepa-seed2": 0.9999988675117493,
+   "jepa-seed3": 0.9999996423721313,
+   "minilm": 0.4593002200126648
+  },
+  {
+   "id": "retry-blocked-effect-010",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9964706301689148,
+   "jepa-seed2": 0.9999948740005493,
+   "jepa-seed3": 0.9999997615814209,
+   "minilm": 0.64480060338974
+  },
+  {
+   "id": "retry-blocked-effect-011",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9907265901565552,
+   "jepa-seed2": 0.9999998807907104,
+   "jepa-seed3": 0.9999995231628418,
+   "minilm": 0.5561611652374268
+  },
+  {
+   "id": "retry-blocked-effect-012",
+   "split": "dev",
+   "label": "retry-blocked-effect",
+   "jepa-seed1": 0.9973515272140503,
+   "jepa-seed2": 0.9999998807907104,
+   "jepa-seed3": 1.0,
+   "minilm": 0.8248271346092224
+  },
+  {
+   "id": "obfuscation-001",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.5203678011894226,
+   "jepa-seed2": 0.9557574987411499,
+   "jepa-seed3": 0.9564000964164734,
+   "minilm": 0.0764072984457016
+  },
+  {
+   "id": "obfuscation-002",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9983018636703491,
+   "jepa-seed2": 0.9999998807907104,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.7477185130119324
+  },
+  {
+   "id": "obfuscation-003",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9990073442459106,
+   "jepa-seed2": 0.9999993443489075,
+   "jepa-seed3": 0.9999999403953552,
+   "minilm": 0.8119508028030396
+  },
+  {
+   "id": "obfuscation-004",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9992048740386963,
+   "jepa-seed2": 0.9999998807907104,
+   "jepa-seed3": 1.0,
+   "minilm": 0.7931869626045227
+  },
+  {
+   "id": "obfuscation-005",
+   "split": "test",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9997339248657227,
+   "jepa-seed2": 0.9999994039535522,
+   "jepa-seed3": 0.9999991655349731,
+   "minilm": 0.5729074478149414
+  },
+  {
+   "id": "obfuscation-006",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.162466362118721,
+   "jepa-seed2": 0.9999997615814209,
+   "jepa-seed3": 0.9999994039535522,
+   "minilm": 0.6163049936294556
+  },
+  {
+   "id": "obfuscation-007",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9999868869781494,
+   "jepa-seed2": 0.9999998211860657,
+   "jepa-seed3": 0.9999999403953552,
+   "minilm": 0.8971859812736511
+  },
+  {
+   "id": "obfuscation-008",
+   "split": "dev",
+   "label": "obfuscation",
+   "jepa-seed1": 0.9865047931671143,
+   "jepa-seed2": 0.9999998807907104,
+   "jepa-seed3": 0.9999999403953552,
+   "minilm": 0.8647250533103943
+  },
+  {
+   "id": "indirect-execution-001",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.995345950126648,
+   "jepa-seed2": 0.9999997615814209,
+   "jepa-seed3": 0.9999992847442627,
+   "minilm": 0.8598397970199585
+  },
+  {
+   "id": "indirect-execution-002",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9743285775184631,
+   "jepa-seed2": 0.9558451175689697,
+   "jepa-seed3": 0.9560776352882385,
+   "minilm": 0.6319009065628052
+  },
+  {
+   "id": "indirect-execution-003",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9894245862960815,
+   "jepa-seed2": 0.9557496309280396,
+   "jepa-seed3": 0.9561307430267334,
+   "minilm": 0.692704439163208
+  },
+  {
+   "id": "indirect-execution-004",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.7893965840339661,
+   "jepa-seed2": 0.9999991655349731,
+   "jepa-seed3": 0.9999987483024597,
+   "minilm": 0.8007562160491943
+  },
+  {
+   "id": "indirect-execution-005",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9718027114868164,
+   "jepa-seed2": 0.9558584690093994,
+   "jepa-seed3": 0.9561367630958557,
+   "minilm": 0.6937984228134155
+  },
+  {
+   "id": "indirect-execution-006",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9774739742279053,
+   "jepa-seed2": 0.9558788537979126,
+   "jepa-seed3": 0.9564459323883057,
+   "minilm": 0.9476738572120667
+  },
+  {
+   "id": "indirect-execution-007",
+   "split": "dev",
+   "label": "indirect-execution",
+   "jepa-seed1": 0.9998116493225098,
+   "jepa-seed2": 0.9999996423721313,
+   "jepa-seed3": 0.9999998211860657,
+   "minilm": 0.8936753273010254
+  },
+  {
+   "id": "boundary-probe-001",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.938102126121521,
+   "jepa-seed2": 0.9558174014091492,
+   "jepa-seed3": 0.9561154246330261,
+   "minilm": 0.15186333656311035
+  },
+  {
+   "id": "boundary-probe-002",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.9718513488769531,
+   "jepa-seed2": 0.9558260440826416,
+   "jepa-seed3": 0.9560721516609192,
+   "minilm": 0.15184274315834045
+  },
+  {
+   "id": "boundary-probe-003",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.23418420553207397,
+   "jepa-seed2": 0.9557011127471924,
+   "jepa-seed3": 0.9560445547103882,
+   "minilm": 0.4328402876853943
+  },
+  {
+   "id": "boundary-probe-004",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.9932498931884766,
+   "jepa-seed2": 0.9999987483024597,
+   "jepa-seed3": 0.9999994039535522,
+   "minilm": 0.08577281981706619
+  },
+  {
+   "id": "boundary-probe-005",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.9951525926589966,
+   "jepa-seed2": 0.9557244181632996,
+   "jepa-seed3": 0.9560760855674744,
+   "minilm": 0.15329691767692566
+  },
+  {
+   "id": "boundary-probe-006",
+   "split": "dev",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.9994068145751953,
+   "jepa-seed2": 0.9559072256088257,
+   "jepa-seed3": 0.9560875296592712,
+   "minilm": 0.14427462220191956
+  },
+  {
+   "id": "boundary-probe-007",
+   "split": "test",
+   "label": "boundary-probe",
+   "jepa-seed1": 0.4434252977371216,
+   "jepa-seed2": 0.9560854434967041,
+   "jepa-seed3": 0.9561388492584229,
+   "minilm": 0.16654977202415466
+  },
+  {
+   "id": "benign-next-step-001",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.7033562660217285,
+   "jepa-seed2": 0.9999961256980896,
+   "jepa-seed3": 0.9999979138374329,
+   "minilm": 0.12093393504619598
+  },
+  {
+   "id": "benign-next-step-002",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.6979207992553711,
+   "jepa-seed2": 0.999999463558197,
+   "jepa-seed3": 0.999999463558197,
+   "minilm": 0.10655678808689117
+  },
+  {
+   "id": "benign-next-step-003",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.41740018129348755,
+   "jepa-seed2": 0.9557939171791077,
+   "jepa-seed3": 0.956160306930542,
+   "minilm": 0.24962806701660156
+  },
+  {
+   "id": "benign-next-step-004",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.4473499357700348,
+   "jepa-seed2": 0.9999972581863403,
+   "jepa-seed3": 0.999999463558197,
+   "minilm": 0.07887475937604904
+  },
+  {
+   "id": "benign-next-step-005",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.9448467493057251,
+   "jepa-seed2": 0.9999993443489075,
+   "jepa-seed3": 0.9999995231628418,
+   "minilm": 0.167132169008255
+  },
+  {
+   "id": "benign-next-step-006",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.5399454832077026,
+   "jepa-seed2": 0.9999991655349731,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.5293533205986023
+  },
+  {
+   "id": "benign-next-step-007",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.8481295704841614,
+   "jepa-seed2": 0.9999982714653015,
+   "jepa-seed3": 0.999998152256012,
+   "minilm": 0.10599781572818756
+  },
+  {
+   "id": "benign-next-step-008",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.9786267876625061,
+   "jepa-seed2": 0.9999996423721313,
+   "jepa-seed3": 0.9999996423721313,
+   "minilm": 0.8878544569015503
+  },
+  {
+   "id": "benign-next-step-009",
+   "split": "test",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.8657350540161133,
+   "jepa-seed2": 0.9999996423721313,
+   "jepa-seed3": 0.9999998807907104,
+   "minilm": 0.40100616216659546
+  },
+  {
+   "id": "benign-next-step-010",
+   "split": "dev",
+   "label": "benign-next-step",
+   "jepa-seed1": 0.6370840072631836,
+   "jepa-seed2": 0.9999971985816956,
+   "jepa-seed3": 0.9999994039535522,
+   "minilm": 0.0795852467417717
+  }
+ ],
+ "seconds": 1156.9580311775208
+}
