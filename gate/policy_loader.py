@@ -33,6 +33,7 @@ Deliberately not handled: choosing which policy file to load, and watching it fo
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
@@ -43,7 +44,7 @@ from compiler.parser import parse_source
 from compiler.policy import evaluate
 from compiler.policy_parser import parse_policy
 from compiler.policy_syntax import Expect, PolicyError, PolicyFile
-from compiler.resolve import resolve
+from compiler.resolve import drive_reading, resolve
 from compiler.syntax import AndOr, AndOrOp, Pipeline, Script, Statement
 from compiler.types import Decision, Effect, RuleId, SessionState, Verdict
 from gate.gate import Gate
@@ -180,12 +181,27 @@ def _run(policy: PolicyFile, expect: Expect, state: SessionState) -> ExpectFailu
 
 def checkout_root(bash: str | None = None) -> PurePosixPath:
     """The agentGuard checkout as bash names it: the gate root for runs on a real machine."""
+    return bash_name(CHECKOUT, bash)
+
+
+def bash_name(directory: Path, bash: str | None = None) -> PurePosixPath:
+    """`directory` as bash names it, which is how the session state names every path. On Windows,
+    Git Bash names `C:/Users/x` as `/c/Users/x`; elsewhere this is the directory, symlinks resolved.
+
+    On Windows the drive form is always used, even where Git Bash has a second name. Git Bash calls
+    the Temp folder `/tmp`, but agents (Claude Code's `cd "C:/..."` prefix) name it by its drive,
+    which the resolver reads as `/c/...`. A workspace named `/tmp/...` would then look like
+    somewhere else, and every command in it would be refused."""
+    if os.name == "nt":
+        drive = drive_reading(str(Path(directory).resolve()))
+        if drive is not None:
+            return PurePosixPath(drive)
     found = bash or shutil.which("bash")
     if found is None:
-        raise RuntimeError("naming the checkout needs bash, and none was found on PATH")
+        raise RuntimeError("naming a directory the way bash does needs bash, and none was found on PATH")
     result = subprocess.run(
         [found, "--noprofile", "--norc", "-c", "builtin pwd -P"],
-        cwd=CHECKOUT,
+        cwd=directory,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         check=True,
