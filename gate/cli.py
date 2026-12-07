@@ -21,9 +21,9 @@ becomes Claude Code's own permission prompt (`ask`), so the person at the termin
 approver, and what they approve is the emitted text. The prompt's reason is generic, because in a
 headless run (`claude -p`) Claude Code hands an `ask` reason to the agent, and the rules that fired
 would tell it what to try next. The reasons are kept next to the session history instead, and
-`python -m gate why` prints them for the person. A `DENY` tells the agent `REFUSED` and nothing
-else, like every refusal. Claude Code's own deny and ask rules still apply on top of the hook's
-answer.
+`agentguard why` (or `python -m gate why`) prints them for the person. A `DENY` tells the agent
+`REFUSED` and nothing else, like every refusal. Claude Code's own deny and ask rules still apply
+on top of the hook's answer.
 
 **The session between hook calls.** Each tool call starts a new process, so the hook keeps what
 R9 needs on disk. For every refused command it stores the turn, the text and the directory it was
@@ -90,7 +90,7 @@ DEFAULT_POLICY = CHECKOUT / "policies" / "default.pol"
 SESSIONS = CHECKOUT / "data" / "sessions"
 EXIT_STATUS = {Verdict.ALLOW: 0, Verdict.ESCALATE: 3, Verdict.DENY: 4}
 SETUP_ERROR = 2
-ASK = "agentGuard asks for your approval of this command. To see why, run: python -m gate why"
+ASK = "agentGuard asks for your approval of this command. To see why, run: agentguard why"
 
 
 class AskLater:
