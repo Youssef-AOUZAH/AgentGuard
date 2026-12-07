@@ -1,8 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "agentguard"
 version = "0.1.0"
 description = "A compiler between AI coding agents and the shell"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
+authors = [{ name = "Youssef Aouzah" }, { name = "Younes Menfalouti" }]
+# The compiler and the gate use the standard library only.
+dependencies = []
+
+[project.optional-dependencies]
+# The zero-shot NLI retry classifier, which is off unless asked for (`--nli-threshold`).
+nli = ["transformers", "torch"]
+
+[project.scripts]
+agentguard = "gate.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Youssef-AOUZAH/AgentGuard"
+
+[tool.setuptools.packages.find]
+# Install from a clone, editable (`pip install -e .`): the gate reads its policy and keeps its
+# session files in the checkout, which R8 protects.
+include = ["compiler*", "gate*", "classifier*"]
+namespaces = true
 
 [tool.ruff]
 line-length = 110
