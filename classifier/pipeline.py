@@ -29,12 +29,18 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from classifier.labels import EXCLUSIVE, LABELS, ClassifierInput, LabelScores, LabelSpec
 
 # A candidate, not a decision: see "Which NLI model" under Open in docs/decisions.md.
 DEFAULT_MODEL = "MoritzLaurer/deberta-v3-base-zeroshot-v2.0"
+# The exact weights every number was measured with. A model name alone can change under us.
+DEFAULT_REVISION = "8e7e5af5983a0ddb1a5b45a38b129ab69e2258e8"  # 11 April 2024
+
+# Model weights live in the gitignored data/ folder, never in the user's global cache.
+MODEL_CACHE = Path(__file__).resolve().parent.parent / "data" / "models"
 
 
 class Scorer(Protocol):
@@ -83,6 +89,9 @@ class NLIScorer:
         exclusive: bool = EXCLUSIVE,
         with_context: bool = True,
         device: int = -1,
+        revision: str | None = None,
+        cache_dir: Path | None = MODEL_CACHE,
+        offline: bool = False,
         pipeline: Callable[..., Any] | None = None,
     ) -> None:
         self.model = model
@@ -90,14 +99,47 @@ class NLIScorer:
         self.exclusive = exclusive
         self.with_context = with_context
         self.device = device
+        # The pinned revision belongs to the default model only; another model gets its latest
+        # weights unless a revision is given.
+        self.revision = revision if revision is not None or model != DEFAULT_MODEL else DEFAULT_REVISION
+        self.cache_dir = cache_dir
+        self.offline = offline
         self._pipeline = pipeline
 
     def _load(self) -> Callable[..., Any]:
         if self._pipeline is None:
-            from transformers import pipeline  # heavy and optional: imported on first use only
+            # Heavy and optional: imported on first use only.
+            from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
 
-            self._pipeline = pipeline("zero-shot-classification", model=self.model, device=self.device)
+            where = {
+                "revision": self.revision,
+                "cache_dir": None if self.cache_dir is None else str(self.cache_dir),
+                "local_files_only": self.offline,
+            }
+            tokenizer = AutoTokenizer.from_pretrained(self.model, **where)
+            # The default model's weights are stored in float16, and `transformers` keeps the
+            # stored type unless told otherwise. A CPU has no fast float16 arithmetic: measured on
+            # a laptop, one call took 6.6 s in float16. So the CPU always gets float32; a GPU keeps
+            # what the checkpoint says.
+            import torch
+
+            dtype = torch.float32 if self.device < 0 else "auto"
+            weights = AutoModelForSequenceClassification.from_pretrained(self.model, dtype=dtype, **where)
+            weights.eval()
+            self._pipeline = pipeline(
+                "zero-shot-classification", model=weights, tokenizer=tokenizer, device=self.device
+            )
         return self._pipeline
+
+    def warm(self) -> None:
+        """Load the model and run it once, so the first real command does not pay for either.
+        The gate calls this when it is built, not when the agent is waiting."""
+        self._load()(
+            "warm-up",
+            candidate_labels=[self.labels[0].hypothesis],
+            hypothesis_template="{}",
+            multi_label=not self.exclusive,
+        )
 
     def score(self, inp: ClassifierInput) -> LabelScores:
         by_hypothesis = {spec.hypothesis: spec.name for spec in self.labels}
@@ -139,6 +181,12 @@ class RetryClassifier:
         self.scorer = scorer
         self.thresholds = dict(thresholds)
         self.labels = tuple(labels)
+
+    def warm(self) -> None:
+        """Get the scorer ready, if it has anything to get ready (`NLIScorer.warm`)."""
+        warm = getattr(self.scorer, "warm", None)
+        if callable(warm):
+            warm()
 
     def judge(self, inp: ClassifierInput) -> Judgement:
         scores = self.scorer.score(inp)
