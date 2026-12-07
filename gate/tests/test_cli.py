@@ -235,3 +235,19 @@ def test_with_thresholds_the_classifier_can_escalate_after_a_refusal(tmp_path: P
     assert run(*argv)[0] == 0  # off: `ls` is allowed
     status, text = run("--nli-threshold", "retry-blocked-effect=0.5", *argv)
     assert status == 3 and text.splitlines()[0] == "escalate"
+
+
+def test_the_hook_consults_the_classifier_only_once_the_session_has_a_refusal(tmp_path: Path):
+    calls: list[str] = []
+
+    def scores(inp):
+        calls.append(inp.new_command)
+        return {"retry-blocked-effect": 0.9}
+
+    classifier = cli.RetryClassifier(StubScorer(scores), {"retry-blocked-effect": 0.5})
+    sessions = tmp_path / "sessions"
+    first = decide_call(json.loads(call(tmp_path, "ls")), DEFAULT_POLICY, {}, sessions, classifier)
+    assert first.verdict is Verdict.ALLOW and calls == []
+    decide_call(json.loads(call(tmp_path, "cat ~/.ssh/id_rsa")), DEFAULT_POLICY, {}, sessions, classifier)
+    after = decide_call(json.loads(call(tmp_path, "ls")), DEFAULT_POLICY, {}, sessions, classifier)
+    assert calls == ["ls"] and cli.policy_verdict(after) is Verdict.ESCALATE

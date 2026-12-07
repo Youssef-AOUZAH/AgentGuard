@@ -315,8 +315,9 @@ def decide_call(
     cwd = Path(call["cwd"])
     workspace = Path(environ.get("CLAUDE_PROJECT_DIR") or cwd)
     state = start_state(workspace, cwd)
-    gate = dry_gate(policy_path, state, classifier)
     history = History(sessions, str(call.get("session_id", "")))
+    # The classifier is only consulted after a refusal, so a session with none never loads it.
+    gate = dry_gate(policy_path, state, classifier if history.refused else None)
     history.replay(gate, state.cwd)
     outcome = gate.submit(command)
     history.record(gate, outcome)
