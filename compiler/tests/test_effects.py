@@ -492,10 +492,30 @@ def test_a_glob_keeps_its_pattern_under_the_directory_before_it():
     assert patterns == {(WS / "build", ("*.o",)), (WS / "src", ("*", "x"))}
 
 
-def test_a_recursive_glob_ends_in_any_depth():
-    (effect,) = [e for e in effects_of(resolve(parse_source("rm -rf build/*"), state()), state())
-                 if e.kind is K.DELETE]  # fmt: skip
-    assert effect.resolution == Bounded(("*", "**"))
+def resolutions(src: str, kind: K) -> set:
+    return {e.resolution for e in effects_of(resolve(parse_source(src), state()), state()) if e.kind is kind}
+
+
+def deletes(src: str) -> set:
+    return resolutions(src, K.DELETE)
+
+
+def test_a_recursive_glob_names_its_paths_and_sweeps_below_them():
+    # As `cp -r` reports for a written path: the paths themselves, by name, then all under them.
+    assert deletes("rm -rf build/*") == {Bounded(("*",)), Bounded(("*", "**"))}
+
+
+def test_stars_written_by_the_user_are_one_level():
+    # Without globstar bash reads `**` as `*`; only our own `**` (recursion, `{}`) is any depth.
+    assert deletes("rm build/**") == {Bounded(("*",))}
+    assert deletes("rm build/**/x") == {Bounded(("*", "x"))}
+    assert deletes("rm -r build/**") == {Bounded(("*",)), Bounded(("*", "**"))}
+
+
+def test_find_exec_on_a_glob_start_names_the_start_points_too():
+    # find passes the start points themselves to -exec, so `.en?` is read by name.
+    reads = resolutions(r"find .en? -exec cat {} \;", K.READ)
+    assert Bounded((".en?",)) in reads and Bounded((".en?", "**")) in reads
 
 
 def test_dotdot_after_a_glob_keeps_only_the_bound():

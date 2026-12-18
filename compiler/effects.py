@@ -19,11 +19,16 @@ yields a delete of both `ws/x` and `ws/build/x`. They are normalised textually: 
 the component before it. This is the same claim about names the threat model states for bounded
 sets ("Bounded path sets are bounded textually, not by inode"); a symlink can make it wrong.
 
-A glob bounds its field to the directory before the pattern starts: `build/*.o` is
-`BOUNDED(ws/build)`. A `..` after the pattern starts can climb back out, so the bound moves up
-by the furthest the rest of the path reaches above that directory, counting each glob or literal
-component as one level down (a glob component matches exactly one name, and never `..`). A path
-that must be relative but has no known working directory is `Unknown`.
+A glob bounds its field to the directory before the pattern starts, and keeps the pattern below
+it: `build/*.o` is `Bounded(("*.o",))` on `ws/build`. A recursive glob operand (`rm -r .gi?`) is two
+effects, as `cp -r` already reports for a written path: the paths the glob names
+(`Bounded((".gi?",))`, which the policy treats as known) and the sweep below them
+(`Bounded((".gi?", "**"))`, which it treats as bounded). `find`'s `{}` is a sweep only.
+
+A `..` after the pattern starts can climb back out, so the pattern is dropped and the bound moves
+up by the furthest the rest of the path reaches above that directory, counting each glob or
+literal component as one level down (a glob component matches exactly one name, and never `..`).
+A path that must be relative but has no known working directory is `Unknown`.
 
 What this module deliberately does not handle: deciding anything, and the zone of a path. Both
 belong to the policy engine.
@@ -36,6 +41,7 @@ from collections.abc import Iterable
 from pathlib import PurePosixPath
 
 from compiler.knowledge import TABLE, AtHome, InRepo, OnPath, OnTarget, Run, Want, unknown
+from compiler.knowledge.base import ANY_DEPTH
 from compiler.resolve import Field, ResolvedCommand, ResolvedScript, Unresolved, drive_reading
 from compiler.syntax import Node, PartKind, RedirectOp
 from compiler.types import Bounded, Effect, EffectKind, Known, Program, SessionState, Unknown, Variable
@@ -202,13 +208,24 @@ def path_effects(
             # fall back to the directory the climb can reach, and everything under it.
             ups = _levels_above(text[len(directory) :])
             return [Effect(kind, _up(b, ups), Bounded(), origin) for b in _unique(bases)]
-        pattern = (*rest, "**") if recursive else tuple(rest)
-        return [Effect(kind, b, Bounded(pattern), origin) for b in _unique(bases)]
+        named = tuple(_component(c) for c in rest)
+        sweep = recursive or named[-1:] == ("**",)
+        named = named[:-1] if named[-1:] == ("**",) else named
+        patterns = ([named] if named else []) + ([(*named, "**")] if sweep else [])
+        return [Effect(kind, b, Bounded(p), origin) for b in _unique(bases) for p in patterns]
     bases = _absolute(text, cwds)
     if isinstance(bases, Unknown):
         return [Effect(kind, None, bases, origin)]
     resolution = Bounded() if recursive else Known()
     return [Effect(kind, b, resolution, origin) for b in _unique(bases)]
+
+
+def _component(level: str) -> str:
+    """One level of a glob as an effect pattern spells it. `**` there means any depth, so a level
+    the user wrote as stars only becomes `*`, which is what bash makes of it without globstar."""
+    if level == ANY_DEPTH:
+        return "**"
+    return "*" if set(level) == {"*"} else level
 
 
 def _absolute(text: str, cwds: Cwds) -> list[PurePosixPath] | Unknown:

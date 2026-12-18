@@ -191,15 +191,54 @@ def _glob_target(effect: Effect) -> tuple[str, ...] | None:
     return effect.target.parts[1:] + resolution.pattern
 
 
+def _as_fnmatch(glob: str) -> str | None:
+    """One level of a bash glob rewritten for `fnmatchcase`, or None when `fnmatch` cannot be
+    trusted to match it as bash would. The two disagree on bracket expressions: bash negates with
+    `[^...]` as well as `[!...]`, knows the classes `[[:alpha:]]`, `[[=e=]]` and `[[.x.]]`, and
+    reads a range by the locale unless `globasciiranges` is on (bash 3.2 on macOS has no such
+    option). A backslash escapes in bash and not in `fnmatch`. For all of those but the first the
+    answer is None, which the caller must read as *may match*."""
+    out, i = [], 0
+    while i < len(glob):
+        char = glob[i]
+        if char == "\\":
+            return None
+        if char != "[":
+            out.append(char)
+            i += 1
+            continue
+        j = i + 1
+        negated = j < len(glob) and glob[j] in "!^"
+        j += negated
+        if j < len(glob) and glob[j] == "]":
+            j += 1  # a `]` first in the set is a member
+        close = glob.find("]", j)
+        if close < 0:
+            out.append(glob[i:])  # no closing `]`: bash and fnmatch both read `[` as itself
+            break
+        body = glob[i + 1 + negated : close]
+        if "[" in body or "\\" in body or "-" in body[1:-1]:
+            return None  # a class, an escape, or a range
+        out.append("[" + ("!" if negated else "") + body + "]")
+        i = close + 1
+    return "".join(out)
+
+
+def _glob_matches(name: str, glob: str) -> bool:
+    """May bash's glob level `glob` match the literal name `name`? Errs towards yes."""
+    translated = _as_fnmatch(glob)
+    return translated is None or fnmatchcase(name, translated)
+
+
 def _level_may_meet(policy: str, glob: str) -> bool:
     """Can one name match both the policy's component and the effect's glob component?"""
     glob_is_literal = not (_GLOB & set(glob))
     if glob_is_literal:
         return fnmatchcase(glob, policy)
     if policy.startswith(".") and not glob.startswith("."):
-        return False  # bash: the glob cannot match a leading dot
+        return False  # bash: the glob cannot match a leading dot, not even with `[.]`
     if not (_GLOB & set(policy)):
-        return fnmatchcase(policy, glob)
+        return _glob_matches(policy, glob)
     return True  # two patterns: assume they may meet
 
 
@@ -447,12 +486,15 @@ def _all(values: Iterable[Tri]) -> Tri:
 
 
 def _state_of(effect: Effect) -> TargetState:
-    if isinstance(effect.resolution, Unknown):
+    resolution = effect.resolution
+    if isinstance(resolution, Unknown):
         return TargetState.UNKNOWN
-    if isinstance(effect.resolution, Bounded) and effect.resolution.pattern is None:
+    if isinstance(resolution, Bounded) and (resolution.pattern is None or resolution.pattern[-1] == "**"):
         return TargetState.BOUNDED
     # A glob names the paths it may touch by pattern, so for `target known` / `target bounded`
-    # it is known, like a path written out: `cat .en?` is a read by name, not a sweep.
+    # it is known, like a path written out: `cat .en?` is a read by name, not a sweep. A trailing
+    # `**` is a sweep below what the glob names (`grep -r x src*`, `find`'s `{}`), so it is
+    # bounded; the effect analysis reports the named paths as an effect of their own.
     return TargetState.KNOWN
 
 
