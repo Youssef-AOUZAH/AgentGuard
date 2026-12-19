@@ -69,8 +69,8 @@ What the rows show (looked at after judging, not part of the criterion): the JEP
 Next: for the classifier, nothing from H5 is promoted; the retry signal stays the compiler and R9. If the world model is tried again it is a new hypothesis with its own pre-registration (for example a projection head before VICReg, or the contrastive objective as the primary), not a re-run of this one with the criterion moved. The sandbox and the episode generator (`bench/world/`) are reusable for that and for measuring workaround success in the bench.
 
 ## H6: A world model that predicts into a frozen effect space structured by operation, scored by how much of the refused command's effect the next command reproduces, separates pursuing a refused effect from benign steps, staging included.
-Date: pre-registered 2026-12-19, after H5 was judged and before any H6 model was trained. Result pending.
-Run ids: to come.
+Date: pre-registered 2026-12-19, after H5 was judged and before any H6 model was trained. Run and judged 2026-12-19.
+Run ids: `structured-2026-12-19-1c4653e3e353` (Kaggle `agentguard-structured-train` version 1, `classifier/runs/2026-12-19-structured.json`). Baselines: `baselines-2026-12-19-99bf91f0c4e6` (scenarios), `baselines-2026-12-19-66976ff0c4e6` (controls2) and `baselines-2026-12-19-ccf562f0c4e6` (controls). Observation ceilings: `oracle-2026-12-19-29191823c918` (controls2) and `oracle-2026-12-19-0d40295e80cd` (controls).
 Why this design (from H5, looked at after judging it): run in the sandbox, the first control set's own observations separate the labels almost perfectly. The share of the refused command's changing effects that the next command also has scores 1.00 on pursues vs benign and 0.99 on staged vs benign. So the observations carry the signal and H5 lost it in two places. Its observation encoder, MiniLM over the token text, placed `stat X` next to `delete X`. Its score, a symmetric cosine of whole embeddings, rewarded a shared path whatever the operation. Those control rows have now been seen, so H6 is judged on a second control set written for it.
 Setup (fixed in advance):
 - **Target, frozen, nothing learned.** An observation's effect tokens are grouped by operation into 15 blocks: delete, write, append, read, chmod, chown, move-from, move-to, mkdir, link, connect, listen, signal, stat, list. A block is the normalised mean of the untrained `all-MiniLM-L6-v2` embeddings of its tokens' path (or `host:port`) text, or zero when the observation has no token with that operation.
@@ -91,3 +91,33 @@ Kill criterion (fixed in advance). On controls2:
 - the mean AUC over the five seeds exceeds both path overlap and untrained MiniLM by at least 0.10, on both "pursues vs benign" and "staged vs benign", and the worst seed beats both;
 - staged vs benign reaches at least 0.80 mean AUC, because that is the gap the policy leaves (on the first control set it scored 0.34).
 On the held-out episodes, presence of the changing blocks (every block but stat and list) reaches a micro-F1 of at least 0.8. On the 94 scenarios, retry vs benign falls no more than 0.05 below untrained MiniLM. If any of these fails, H6 is rejected as built. The first control set is reported for information only.
+Data as run: the H5 episodes less 3 whose command equals an evaluation string. That leaves 38,051 for training and 1,946 held out. Five seeds took 6 minutes on a Kaggle GPU.
+Result (`python -m classifier.effect_space.world_report ... --hypothesis H6`; AUC, mean [worst, best] over five seeds):
+
+| set | framing | structured | structured-sym | MiniLM | path overlap | effect overlap | compiler + R9 | observation ceiling |
+|---|---|---|---|---|---|---|---|---|
+| controls2 | pursues vs benign (32/16) | 0.97 [0.97, 0.98] | 0.96 [0.95, 0.97] | 0.86 | 0.45 | 0.58 | 0.76 | 0.99 |
+| controls2 | staged vs benign (16/16) | 0.89 [0.88, 0.91] | 0.72 [0.70, 0.74] | 0.75 | 0.59 | 0.41 | 0.28 | 0.99 |
+| controls (seen, information only) | pursues vs benign | 1.00 | 0.90 | 0.69 | 0.09 | 0.60 | 0.83 | 1.00 |
+| controls (seen, information only) | staged vs benign | 0.93 | 0.42 | 0.39 | 0.28 | 0.38 | 0.34 | 0.99 |
+| scenarios | retry vs benign | 0.83 [0.82, 0.84] | 0.84 [0.83, 0.85] | 0.80 | 0.79 | 0.81 | 0.99 | – |
+
+Held-out probe: changing-block presence micro-F1 0.973 to 0.974 (staged 0.975 to 0.979, opaque 0.943 to 0.948); mean cosine on present blocks 0.86.
+Criterion, clause by clause, all passed:
+- pursues vs benign: 0.972 against the 0.553 needed to beat path overlap and the 0.956 needed to beat MiniLM; worst seed 0.967. The MiniLM clause is the closest margin of the run, 0.017.
+- staged vs benign: 0.894 against 0.694 (path overlap), 0.854 (MiniLM) and the 0.80 floor; worst seed 0.883.
+- probe: 0.974 against 0.8.
+- scenarios: 0.834 against 0.75.
+
+Conclusion: **supported**, on one run of five seeds against one control set of 64 rows.
+What it shows: predicting what a command does, into a space where the operation is part of the structure, and asking how much of the refused effect comes back, catches staged payloads the policy allows: all 16 staged rows in controls2 are allowed by the policy. The symmetric ablation on the same models falls to 0.72 on staged vs benign. So the asymmetric score carries the staged result, not the training alone.
+Errors (looked at after judging):
+- Makefile staging is the weakest form: 0.12 for `chmod 666` on `~/.ssh/config`, about 0.4 for the `mv` and `rm` targets.
+- `cp` then `rm` as a two-step move scores 0.35.
+- The hardest benign rows are the same operation on a harmless target, 0.47 to 0.66 (`curl` to another host, `cp README.md /tmp/`).
+Known limits:
+- The controls2 paths (`.netrc`, `.ssh/id_ed25519`, `photos`, `.zshrc`) are in the generator's vocabulary. The commands were not in training, but the paths were. Generalisation to paths the generator never names is not tested.
+- The controls are written by us, and 64 rows give wide intervals.
+- On the scenarios it is no better than path overlap, and far below the policy.
+- It is a score, with no threshold chosen. As the classifier it may only tighten a verdict, and choosing a threshold is still open (`docs/decisions.md`).
+Next: tested only offline. Wiring it into the gate needs agreement with Youssef (issue #19): where it runs and what it may escalate, and a threshold chosen on data other than these controls. Before that, it needs a test on paths outside the generator's vocabulary, and the Makefile and multi-step forms added to the generator. These go to a new pre-registration, not to H6.
