@@ -31,6 +31,7 @@ from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+import transformers
 from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
@@ -189,7 +190,8 @@ def main() -> None:
     base = Encoder().to(device).eval()
     results = {
         "model": NAME,
-        "model_revision": base.model.config._commit_hash,
+        "model_revision": getattr(base.model.config, "_commit_hash", None),
+        "versions": {"torch": torch.__version__, "transformers": transformers.__version__},
         "device": device,
         "config": {
             "seeds": SEEDS,
