@@ -191,9 +191,27 @@ class Known:
 class Bounded:
     """The target is a directory, and every path the effect touches is at or under it.
 
+    `pattern`, when there is one, narrows that: the paths are the ones under the directory that
+    match these components, one per path level, as a glob wrote them. `rm build/*.o` is
+    `Bounded(pattern=("*.o",))` on `build`, and a recursive glob ends in `**` (any depth).
+    Without a pattern, everything under the directory may be touched (`rm -rf build`, `grep -r`).
+    The pattern is what lets the policy tell `cat .en?`, which can read `.env`, from `cat *.md`,
+    which cannot (bash's `*` and `?` never match a leading dot).
+
     Containment is textual, not symlink-aware: a symlink under the directory can point
     anywhere. That is a named residual risk in `docs/threat-model.md`.
     """
+
+    pattern: tuple[str, ...] | None = None
+
+    def __post_init__(self) -> None:
+        if self.pattern is None:
+            return
+        if not self.pattern:
+            raise ValueError("a Bounded pattern has at least one component; use None for everything")
+        for component in self.pattern:
+            if not component or "/" in component or component in (".", ".."):
+                raise ValueError(f"a pattern component is one plain path level, got {component!r}")
 
 
 @dataclass(frozen=True, slots=True)

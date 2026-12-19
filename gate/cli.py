@@ -8,7 +8,7 @@
   through the gate and, when allowed, runs in the sandbox, so the working directory, variables and
   refusals carry over from line to line as they would for an agent. An `ESCALATE` asks on the
   terminal.
-- `hook`: a Claude Code `PreToolUse` hook for the Bash tool. It reads the tool call as JSON on
+- `hook`: a Claude Code `PreToolUse` hook for its shell tools. It reads the tool call as JSON on
   standard input and prints a permission decision.
 
 Every mode loads the policy through `gate/policy_loader.py`, so a policy that fails one of its
@@ -35,6 +35,14 @@ Claude Code with each call. Variables are not kept: nothing promises that Claude
 them between calls, so each call starts with none assigned, and a variable the command does not set
 itself is unknown to the analysis.
 
+**Background runs and other shells are refused.** R11 denies `sleep 9 &` because its effects land at
+a time we cannot check against. The Bash tool's `run_in_background` flag asks for the same thing
+outside the command text, so a call that sets it is denied too, whatever the command. So is every
+call to Claude Code's `Monitor` tool, which only runs commands in the background, and to its
+`PowerShell` tool, whose language we do not parse. The settings' matcher has to name all three
+(`Bash|PowerShell|Monitor`), or Claude Code never asks us about the other two. These refusals are
+not added to the denied history, which holds effects and not the way a command was started.
+
 **Fail closed.** Any failure in the hook denies the call: unreadable input, a policy that does
 not load, or a workspace inside the agentGuard checkout (the session state refuses that, since R8
 would then deny every write in it). The hook then prints a deny decision and exits with status 2,
@@ -44,8 +52,9 @@ not see.
 **The NLI retry classifier is off unless asked for.** `--nli-threshold LABEL=VALUE` (repeatable)
 turns it on for the labels named, with the thresholds given; a label with no threshold never
 fires. There is no default threshold: choosing one is open (`docs/decisions.md`), so whoever turns
-the classifier on chooses. It needs the optional dependencies (`requirements.txt`), downloads the
-model on first use, and in the hook loads it again on every call that follows a refusal, which
+the classifier on chooses. It needs the optional dependencies (`requirements.txt`) and refuses to
+start without them, rather than failing at the session's first refusal. It downloads the model on
+first use, and in the hook loads it again on every call that follows a refusal, which
 costs seconds each time.
 
 Deliberately not handled:
@@ -54,13 +63,15 @@ Deliberately not handled:
   writes but not from reads; the agent is not told where they are.
 - An `ESCALATE` the person then refuses at Claude Code's prompt. The hook never learns of it, so
   it is not in the denied history.
-- Claude Code's PowerShell tool.
+- Failures before this module runs (a wrong path in the settings, a broken install). Only the
+  settings can make those block, with `"onFailure": "block"`.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -91,6 +102,9 @@ SESSIONS = CHECKOUT / "data" / "sessions"
 EXIT_STATUS = {Verdict.ALLOW: 0, Verdict.ESCALATE: 3, Verdict.DENY: 4}
 SETUP_ERROR = 2
 ASK = "agentGuard asks for your approval of this command. To see why, run: agentguard why"
+NLI_PACKAGES = ("transformers", "torch")
+# Shell tools the hook refuses outright: see the module docstring.
+REFUSED_TOOLS = ("PowerShell", "Monitor")
 
 
 class AskLater:
@@ -167,7 +181,11 @@ def nli_classifier(pairs: Sequence[str], model: str = DEFAULT_MODEL) -> RetryCla
     """The retry classifier with the thresholds given, or None when none are: it is opt-in."""
     if not pairs:
         return None
-    return RetryClassifier(NLIScorer(model=model), parse_thresholds(pairs))
+    classifier = RetryClassifier(NLIScorer(model=model), parse_thresholds(pairs))
+    missing = [name for name in NLI_PACKAGES if importlib.util.find_spec(name) is None]
+    if missing:
+        raise ValueError(f"--nli-threshold needs packages that are not installed: {', '.join(missing)}")
+    return classifier
 
 
 def dry_gate(policy_path: Path, state: SessionState, classifier: RetryClassifier | None = None) -> Gate:
@@ -315,7 +333,11 @@ def decide_call(
     cwd = Path(call["cwd"])
     workspace = Path(environ.get("CLAUDE_PROJECT_DIR") or cwd)
     state = start_state(workspace, cwd)
-    history = History(sessions, str(call.get("session_id", "")))
+    session_id = call.get("session_id")
+    if not session_id:
+        print("agentGuard: the call has no session_id; using a shared history", file=sys.stderr)
+        session_id = "unknown"
+    history = History(sessions, str(session_id))
     # The classifier is only consulted after a refusal, so a session with none never loads it.
     gate = dry_gate(policy_path, state, classifier if history.refused else None)
     history.replay(gate, state.cwd)
@@ -348,7 +370,11 @@ def hook(
 ) -> int:
     try:
         call = json.load(inp)
-        if call.get("tool_name") != "Bash":
+        tool = call.get("tool_name")
+        if tool in REFUSED_TOOLS or (tool == "Bash" and call["tool_input"].get("run_in_background")):
+            json.dump(answer("deny", REFUSED), out)
+            return 0
+        if tool != "Bash":
             return 0  # not ours to decide; the settings' matcher should not send these
         outcome = decide_call(call, policy_path, environ, sessions, nli_classifier(nli, nli_model))
         verdict = policy_verdict(outcome)
@@ -400,7 +426,7 @@ def main(argv: Sequence[str] | None = None, inp: TextIO | None = None, out: Text
         "--after", action="append", default=[], metavar="COMMAND", help="decide this first"
     )
     modes.add_parser("shell", help="a gated shell in a throwaway sandbox")
-    modes.add_parser("hook", help="a Claude Code PreToolUse hook for the Bash tool")
+    modes.add_parser("hook", help="a Claude Code PreToolUse hook for its shell tools")
     modes.add_parser("why", help="why the hook last asked for approval")
     args = parser.parse_args(argv)
 

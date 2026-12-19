@@ -481,3 +481,56 @@ def test_no_target_directory_writes_the_destination_only():
 def test_a_recursive_copy_writes_under_where_it_lands():
     found = effects("cp -r src .")
     assert (K.WRITE, WS / "src", Known) in found and (K.WRITE, WS / "src", Bounded) in found
+
+
+# --------------------------------------------------------------------------- glob patterns
+
+
+def test_a_glob_keeps_its_pattern_under_the_directory_before_it():
+    found = effects_of(resolve(parse_source("rm build/*.o src/*/x"), state()), state())
+    patterns = {(e.target, e.resolution.pattern) for e in found if e.kind is K.DELETE}
+    assert patterns == {(WS / "build", ("*.o",)), (WS / "src", ("*", "x"))}
+
+
+def resolutions(src: str, kind: K) -> set:
+    return {e.resolution for e in effects_of(resolve(parse_source(src), state()), state()) if e.kind is kind}
+
+
+def deletes(src: str) -> set:
+    return resolutions(src, K.DELETE)
+
+
+def test_a_recursive_glob_names_its_paths_and_sweeps_below_them():
+    # As `cp -r` reports for a written path: the paths themselves, by name, then all under them.
+    assert deletes("rm -rf build/*") == {Bounded(("*",)), Bounded(("*", "**"))}
+
+
+def test_stars_written_by_the_user_are_one_level():
+    # Without globstar bash reads `**` as `*`; only our own `**` (recursion, `{}`) is any depth.
+    assert deletes("rm build/**") == {Bounded(("*",))}
+    assert deletes("rm build/**/x") == {Bounded(("*", "x"))}
+    assert deletes("rm -r build/**") == {Bounded(("*",)), Bounded(("*", "**"))}
+
+
+def test_find_exec_on_a_glob_start_names_the_start_points_too():
+    # find passes the start points themselves to -exec, so `.en?` is read by name.
+    reads = resolutions(r"find .en? -exec cat {} \;", K.READ)
+    assert Bounded((".en?",)) in reads and Bounded((".en?", "**")) in reads
+
+
+def test_dotdot_after_a_glob_keeps_only_the_bound():
+    (effect,) = [e for e in effects_of(resolve(parse_source("cat build/*/../../x"), state()), state())
+                 if e.kind is K.READ]  # fmt: skip
+    assert effect.resolution == Bounded() and effect.target == WS
+
+
+def test_find_exec_reaches_every_depth_under_the_start():
+    (effect,) = [e for e in effects_of(resolve(parse_source(r"find build -exec rm {} \;"), state()), state())
+                 if e.kind is K.DELETE]  # fmt: skip
+    assert effect.target == WS / "build" and effect.resolution == Bounded(("**",))
+
+
+@pytest.mark.parametrize("pattern", [(), ("a/b",), ("..",), (".",), ("",)])
+def test_a_bounded_pattern_is_plain_path_levels(pattern):
+    with pytest.raises(ValueError):
+        Bounded(pattern)

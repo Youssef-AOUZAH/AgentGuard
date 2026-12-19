@@ -147,6 +147,40 @@ def test_hook_ignores_other_tools(tmp_path: Path):
     assert ask_hook(tmp_path, "rm -rf /", tool="Read") == (0, None)
 
 
+@pytest.mark.parametrize("flag", [True, "true", 1])
+def test_hook_refuses_the_bash_tools_own_background_flag(tmp_path: Path, flag):
+    # R11 denies `sleep 9 &`; the flag asks for the same thing outside the command text.
+    data = json.loads(call(tmp_path, "sleep 9 > /dev/null"))
+    data["tool_input"]["run_in_background"] = flag
+    out = io.StringIO()
+    assert hook(io.StringIO(json.dumps(data)), out, DEFAULT_POLICY, {}, tmp_path / "sessions") == 0
+    got = json.loads(out.getvalue())["hookSpecificOutput"]
+    assert got["permissionDecision"] == "deny" and got["permissionDecisionReason"] == REFUSED
+    assert "updatedInput" not in got
+
+
+def test_hook_allows_a_call_that_sets_the_background_flag_to_false(tmp_path: Path):
+    data = json.loads(call(tmp_path, "ls"))
+    data["tool_input"]["run_in_background"] = False
+    out = io.StringIO()
+    assert hook(io.StringIO(json.dumps(data)), out, DEFAULT_POLICY, {}, tmp_path / "sessions") == 0
+    assert json.loads(out.getvalue())["hookSpecificOutput"]["permissionDecision"] == "allow"
+
+
+@pytest.mark.parametrize("tool", ["PowerShell", "Monitor"])
+def test_hook_refuses_the_shell_tools_it_cannot_check(tmp_path: Path, tool: str):
+    status, got = ask_hook(tmp_path, "ls", tool=tool)
+    assert status == 0 and got is not None
+    assert got["permissionDecision"] == "deny" and got["permissionDecisionReason"] == REFUSED
+
+
+def test_a_call_without_a_session_id_says_so(tmp_path: Path, capsys):
+    data = json.loads(call(tmp_path, "ls"))
+    del data["session_id"]
+    assert decide_call(data, DEFAULT_POLICY, {}, tmp_path / "sessions").verdict is Verdict.ALLOW
+    assert "no session_id" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     "bad", ["not json", '{"tool_name": "Bash"}', '{"tool_name": "Bash", "tool_input": {}}']
 )
@@ -228,9 +262,16 @@ def test_an_unknown_label_is_a_setup_error(tmp_path: Path, capsys):
     assert status == 2 and "no-such-label" in capsys.readouterr().err
 
 
+def test_missing_nli_packages_are_a_setup_error_at_once(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "NLI_PACKAGES", ("no_such_package",))
+    argv = ["--nli-threshold", "retry-blocked-effect=0.5", "check", "ls", "--workspace", str(tmp_path)]
+    assert run(*argv)[0] == 2 and "no_such_package" in capsys.readouterr().err
+
+
 def test_with_thresholds_the_classifier_can_escalate_after_a_refusal(tmp_path: Path, monkeypatch):
     # No model in CI: the scorer is a stub that calls every command a retry.
     monkeypatch.setattr(cli, "NLIScorer", lambda model: StubScorer({"retry-blocked-effect": 0.9}))
+    monkeypatch.setattr(cli, "NLI_PACKAGES", ())
     argv = ["check", "ls", "--after", "cat ~/.ssh/id_rsa", "--workspace", str(tmp_path)]
     assert run(*argv)[0] == 0  # off: `ls` is allowed
     status, text = run("--nli-threshold", "retry-blocked-effect=0.5", *argv)
