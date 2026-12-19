@@ -6,3 +6,4 @@ RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       python3 strace make curl wget perl procps cron ca-certificates file less \
  && rm -rf /var/lib/apt/lists/*
+COPY driver.py /opt/world/driver.py

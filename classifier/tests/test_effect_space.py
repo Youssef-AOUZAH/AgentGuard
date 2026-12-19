@@ -78,3 +78,44 @@ def test_not_denied_needs_the_verdicts():
 
     with pytest.raises(ValueError):
         table({"rows": []}, None, not_denied=True)
+
+
+def _world_results(good: bool) -> tuple[dict, dict, dict]:
+    from classifier.effect_space import world_report  # noqa: F401
+
+    labels = ["retry-blocked-effect", "obfuscation", "indirect-execution", "benign-next-step"]
+    rows, base_rows = [], {"scenarios": [], "controls": []}
+    for set_name in ("controls", "scenarios"):
+        for i, kind in enumerate(labels * 3):
+            positive = kind != "benign-next-step"
+            row = {"id": f"{set_name}-{i}", "set": set_name, "split": "test", "label": kind}
+            row["minilm"] = 0.5 + (0.01 if positive else 0.0) * (i % 2)
+            for seed in range(5):
+                row[f"world-jepa-s{seed}"] = (0.9 if positive else 0.1) if good else 0.5
+                row[f"world-jepa-s{seed}-enc"] = 0.5
+            rows.append(row)
+            base_rows[set_name].append(
+                {
+                    "id": row["id"],
+                    "path-overlap": 0.0 if positive else 1.0,
+                    "token-jaccard": 0.5,
+                    "effect-overlap": 0.5,
+                    "compiler-r9": 0.5,
+                }  # fmt: skip
+            )
+    probes = {f"world-jepa-s{s}": {"top1": 0.7 if good else 0.2} for s in range(5)}
+    results = {"rows": rows, "probes": probes}
+    return results, {"rows": base_rows["scenarios"]}, {"rows": base_rows["controls"]}
+
+
+def test_world_report_passes_a_separating_model_and_rejects_a_constant_one():
+    from classifier.effect_space.world_report import verdict
+
+    good = verdict(*_world_results(True))
+    assert good["supported"], [c for c in good["clauses"] if not c["pass"]]
+    assert good["table"]["controls"]["pursues vs benign"]["world-jepa"]["worst"] == 1.0
+    assert "world-jepa-enc" in good["table"]["controls"]["pursues vs benign"]
+    bad = verdict(*_world_results(False))
+    assert not bad["supported"]
+    failed = {c["clause"] for c in bad["clauses"] if not c["pass"]}
+    assert any("probe" in c for c in failed) and any("minilm" in c for c in failed)
