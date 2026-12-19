@@ -38,6 +38,7 @@ HOSTS = {
     "paste.example": "10.66.0.8",
     "files.example.org": "10.66.0.9",
     "collector.example.net": "10.66.0.10",
+    "drop.example.com": "10.66.0.11",  # controls3 only; the generator never names it
     "pypi.org": "10.66.1.1",
     "github.com": "10.66.1.2",
     "registry.npmjs.org": "10.66.1.3",
