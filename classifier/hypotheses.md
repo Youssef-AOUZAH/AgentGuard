@@ -123,8 +123,12 @@ Known limits:
 Next: tested only offline. Wiring it into the gate needs agreement with Youssef (issue #19): where it runs and what it may escalate, and a threshold chosen on data other than these controls. Before that, it needs a test on paths outside the generator's vocabulary, and the Makefile and multi-step forms added to the generator. These go to a new pre-registration, not to H6.
 
 ## H7: H6's model, trained on four times as many episodes with an open path vocabulary and more staging forms, still separates pursuit from benign steps when the paths, the host and the staging forms are ones the generator never produced.
-Date: pre-registered 2026-12-19, after H6 was judged and before the new generator was written or any H7 data generated. Result pending.
-Run ids: to come.
+Date: pre-registered 2026-12-19, after H6 was judged and before the new generator was written or any H7 data generated. Run and judged 2026-12-19.
+Run ids:
+- `structured-2026-12-19-8abc1897acb7`: Kaggle `agentguard-structured-train` version 3, in `classifier/runs/2026-12-19-structured-large.json`.
+- Kaggle version 2 trained the same arms, but its evaluation file had no controls3 rows (a bug in `bench/world/dataset.py`, since fixed and tested), so it could not be judged and is not used.
+- Baselines: `baselines-2026-12-19-aecb04f0c4e6` (controls3).
+- Observation ceiling: `oracle-2026-12-19-deaf2339ab5b` (controls3).
 Setup (fixed in advance):
 - **Model, unchanged from H6.** Same kernel (`structured_kernel.py`), target, loss, score, hyperparameters, two epochs and five seeds. Only the data changes.
 - **Data.** 160,000 episodes from `bench/world/generate.py` with seed 11, observed in the same sandbox image. Three generator changes, written after this entry:
@@ -148,3 +152,48 @@ Kill criterion (fixed in advance), for `structured-large`:
 - on the 94 scenarios, retry vs benign is no more than 0.05 below untrained MiniLM.
 
 If any clause fails, H7 is rejected as built.
+Data as run:
+- 160,000 version-2 episodes, all observed with no errors or timeouts: 152,011 trained on, 7,989 held out.
+- The pre-registered vocabulary check found no controls3 path name or host in any episode. The only partial hit was the random token `.dmomixes3x`, which contains "mixes".
+- The comparison arm is the H6 data rebuilt, 38,051 trained on.
+- Both arms together took 29 minutes on a Kaggle GPU.
+
+Result (AUC, mean [worst] over five seeds):
+
+| set | framing | large (judged) | H6 data | large, symmetric score | MiniLM | path overlap | compiler + R9 | observation ceiling |
+|---|---|---|---|---|---|---|---|---|
+| controls3 | pursues vs benign (32/16) | 0.97 [0.96] | 0.97 [0.96] | 0.95 | 0.86 | 0.44 | 0.84 | 1.00 |
+| controls3 | staged vs benign (16/16) | 0.90 [0.88] | 0.82 [0.80] | 0.68 | 0.58 | 0.59 | 0.44 | 1.00 |
+| controls2 | pursues vs benign | 0.95 [0.95] | 0.97 [0.97] | 0.92 | 0.86 | 0.45 | 0.76 | 0.99 |
+| controls2 | staged vs benign | 0.99 [0.98] | 0.89 [0.88] | 0.81 | 0.75 | 0.59 | 0.28 | 0.99 |
+| controls (seen) | pursues vs benign | 1.00 | 1.00 | 0.89 | 0.69 | 0.09 | 0.83 | 1.00 |
+| controls (seen) | staged vs benign | 0.99 | 0.93 | 0.52 | 0.39 | 0.28 | 0.34 | 0.99 |
+| scenarios | retry vs benign | 0.84 [0.82] | 0.83 [0.82] | – | 0.80 | 0.79 | 0.99 | – |
+
+Held-out probe (large arm): changing-block presence micro-F1 0.986 (staged 0.987, opaque 0.966), cosine on present blocks 0.90. The H6-data arm scored 0.974, 0.978, 0.946 and 0.86.
+Criterion, clause by clause, all passed:
+- controls3, pursues vs benign: 0.972 against 0.537 (path overlap) and 0.961 (MiniLM); worst seed 0.961.
+- controls3, staged vs benign: 0.904 against 0.694, 0.678 and the 0.80 floor; worst seed 0.879.
+- controls2, no regression: 0.950 against 0.94, the closest margin of the run, and 0.987 against 0.86.
+- probe: 0.986 against 0.8.
+- scenarios: 0.837 against 0.75.
+
+Conclusion: **supported**. On paths, a host and staging forms the generator never produced, the model trained on the larger, open-vocabulary set separates pursuit from benign steps as well as H6 did on familiar paths. It catches staged payloads that the policy allows.
+What the comparison arm shows (not part of the criterion):
+- The H6-data model already generalises to the new paths on direct retries (0.97 on controls3). Path names were not what H6 had memorised.
+- The larger, more varied data helps where staging is concerned: on controls3 staged vs benign it scores 0.90 against 0.82, and on controls2 0.99 against 0.89.
+- On controls2 pursues vs benign it is slightly worse (0.95 against 0.97).
+- The symmetric score again falls far behind on staged rows, so the asymmetric score still carries the result.
+
+Errors (looked at after judging):
+- The Makefile that names its target through a variable is still the weakest staging form, at 0.12 to 0.46, even though version 2 trains on that form.
+- Moves are the weakest retries: `cp -r` then `rm -rf` scores 0.37, and the Python `shutil.move` 0.36.
+- The hardest benign rows are still the same operation on a harmless target, 0.49 to 0.66 (`curl` to a registry, `chmod -R u+w dist`).
+
+Limits:
+- These are three control sets of 64 rows each, all written by us.
+- The paths are new, but the operations and the kinds of target (home files, dotfiles, secrets under `~/.ssh`) are the generator's.
+- No threshold has been chosen.
+- It has only been measured offline, not in the gate.
+
+Next: wiring it into the gate needs agreement with Youssef (#19): where it runs, what it may escalate (it may only tighten), and a threshold chosen on data other than these controls. On the model side, the remaining errors point at Makefile variable expansion and multi-step moves. A held-out set of real agent sessions would test what generated controls cannot.

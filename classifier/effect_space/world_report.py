@@ -90,7 +90,8 @@ def verdict(
         "scenarios": ([r for r in results["rows"] if r["set"] == "scenarios"], scenario_baselines),
     }
     for extra in FLOORS.get(hypothesis, {}):
-        sets[extra] = ([r for r in results["rows"] if r["set"] == extra], {"rows": []})
+        if extra not in sets:  # a no-regression set needs only the model's own scores
+            sets[extra] = ([r for r in results["rows"] if r["set"] == extra], {"rows": []})
     table: dict[str, dict[str, dict[str, dict]]] = {}
     for name, (rows, baselines) in sets.items():
         methods = scores_by_method({"rows": rows}, baselines)
