@@ -34,7 +34,8 @@ from classifier.dataset import load_all, load_scenarios, split_of
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "world"
 CONTROL_SETS = {
-    name: ROOT / "classifier" / "scenarios" / name / "controls.jsonl" for name in ("controls", "controls2")
+    name: ROOT / "classifier" / "scenarios" / name / "controls.jsonl"
+    for name in ("controls", "controls2", "controls3")
 }
 DATASET = "agentguard-world"
 # --kernel choice -> (script under classifier/effect_space/, Kaggle kernel slug)
