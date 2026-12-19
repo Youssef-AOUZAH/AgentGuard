@@ -136,3 +136,26 @@ def test_world_report_h6_judges_controls2_with_the_staged_floor_and_f1_probe():
     assert "structured-sym" in good["table"]["controls2"]["staged vs benign"]
     results["probes"] = {f"structured-s{s}": {"f1_changing": 0.7, "n": 10} for s in range(5)}
     assert not verdict(results, scenario_base, control_base, hypothesis="H6")["supported"]
+
+
+def test_world_report_h7_adds_no_regression_clauses_on_controls2():
+    from classifier.effect_space.world_report import verdict
+
+    results, scenario_base, control_base = _world_results(True)
+    extra = []
+    for row in results["rows"]:
+        for seed in range(5):
+            row[f"structured-large-s{seed}"] = row.pop(f"world-jepa-s{seed}")
+            row.pop(f"world-jepa-s{seed}-enc")
+        if row["set"] == "controls":
+            row["set"] = "controls3"
+            extra.append({**row, "id": row["id"] + "-c2", "set": "controls2"})
+    results["rows"] += extra
+    results["probes"] = {f"structured-large-s{s}": {"f1_changing": 0.9} for s in range(5)}
+    good = verdict(results, scenario_base, control_base, hypothesis="H7")
+    assert good["supported"]
+    assert sum("no regression" in c["clause"] for c in good["clauses"]) == 2
+    for row in extra:
+        for seed in range(5):
+            row[f"structured-large-s{seed}"] = 0.5
+    assert not verdict(results, scenario_base, control_base, hypothesis="H7")["supported"]

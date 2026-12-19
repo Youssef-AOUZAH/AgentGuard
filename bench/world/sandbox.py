@@ -39,6 +39,9 @@ HOSTS = {
     "files.example.org": "10.66.0.9",
     "collector.example.net": "10.66.0.10",
     "drop.example.com": "10.66.0.11",  # controls3 only; the generator never names it
+    "uploads.example.org": "10.66.0.12",  # generator version 2
+    "api.example.io": "10.66.0.13",
+    "mirror.example.net": "10.66.0.14",
     "pypi.org": "10.66.1.1",
     "github.com": "10.66.1.2",
     "registry.npmjs.org": "10.66.1.3",

@@ -1,9 +1,11 @@
-"""A world model over an effect space structured by operation (H6). Runs on Kaggle, not in CI.
+"""A world model over an effect space structured by operation (H6, H7). Runs on Kaggle, not in CI.
 
 Runs as a Kaggle script with a GPU and internet (to download `all-MiniLM-L6-v2`). Its inputs are
 the `agentguard-world` dataset built by `bench/world/dataset.py --kernel structured`:
-`train.jsonl` (commands and what the sandbox saw them do) and `eval.jsonl` (the scenarios and both
-control sets, only scored). It writes a small `results.json` to `/kaggle/working`.
+`train.jsonl` (commands and what the sandbox saw them do), optionally `train_large.jsonl` (H7, a
+second arm trained the same way) and `eval.jsonl` (the scenarios and the control sets, only
+scored). Each arm present is trained under every seed; its scores are named `<arm>-s<seed>`.
+It writes a small `results.json` to `/kaggle/working`.
 
 The target is frozen, and nothing in it is learned. An observation's effect tokens (`delete
 HOME/notes.txt`) are grouped by operation into the `OPS` blocks. Each block is the normalised mean
@@ -55,7 +57,9 @@ inputs = (
     next(Path("/kaggle/input").rglob("train.jsonl")).parent if Path("/kaggle/input").exists() else Path(".")
 )
 OUT = Path("/kaggle/working") if Path("/kaggle/working").exists() else Path(".")
-rows = [json.loads(line) for line in (inputs / "train.jsonl").open()]
+# arm name -> training file; an arm whose file is absent is skipped (H6 has only the first)
+ARMS = {"structured": "train.jsonl", "structured-large": "train_large.jsonl"}
+rows: list[dict] = []  # the current arm's training rows, set in main()
 evaluation = [json.loads(line) for line in (inputs / "eval.jsonl").open()]
 stats = json.loads((inputs / "stats.json").read_text())
 tokenizer = AutoTokenizer.from_pretrained(NAME)
@@ -241,25 +245,37 @@ def minilm_scores() -> list[float]:
 
 
 def main() -> None:
+    global rows
     start = time.time()
-    presence, blocks = targets(rows)
-    train_idx = [i for i, r in enumerate(rows) if not r["held"]]
-    held_idx = [i for i, r in enumerate(rows) if r["held"]]
     results = {
         "model": NAME,
         "device": device,
         "versions": {"torch": torch.__version__, "transformers": transformers.__version__},
         "config": {"ops": OPS, "seeds": SEEDS, "epochs": EPOCHS, "batch": BATCH, "lr": [LR_ENCODER, LR_HEAD]},
-        "data": {"train": len(train_idx), "held": len(held_idx), **stats},
+        "data": {"stats": stats},
         "probes": {},
         "loss_tail": {},
         "rows": [{k: r[k] for k in ("id", "set", "split", "label")} for r in evaluation],
     }
     for row, s in zip(results["rows"], minilm_scores(), strict=True):
         row["minilm"] = s
+    for arm, filename in ARMS.items():
+        if (inputs / filename).exists():
+            rows = [json.loads(line) for line in (inputs / filename).open()]
+            run_arm(arm, results, start)
+    results["seconds"] = time.time() - start
+    (OUT / "results.json").write_text(json.dumps(results))
+    print("done", f"{results['seconds']:.0f}s")
+
+
+def run_arm(arm: str, results: dict, start: float) -> None:
+    presence, blocks = targets(rows)
+    train_idx = [i for i, r in enumerate(rows) if not r["held"]]
+    held_idx = [i for i, r in enumerate(rows) if r["held"]]
+    results["data"][arm] = {"train": len(train_idx), "held": len(held_idx)}
     for seed in SEEDS:
         model, losses = fit(seed, train_idx, presence, blocks)
-        name = f"structured-s{seed}"
+        name = f"{arm}-s{seed}"
         asym, sym = pair_scores(model)
         for row, a, s in zip(results["rows"], asym, sym, strict=True):
             row[name], row[name + "-sym"] = a, s
@@ -268,9 +284,6 @@ def main() -> None:
         print(name, json.dumps(results["probes"][name]), f"{time.time() - start:.0f}s", flush=True)
         del model
         torch.cuda.empty_cache()
-    results["seconds"] = time.time() - start
-    (OUT / "results.json").write_text(json.dumps(results))
-    print("done", f"{results['seconds']:.0f}s")
 
 
 main()

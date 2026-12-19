@@ -10,6 +10,7 @@ Takes in `data/world/episodes.jsonl` (`bench/world/generate.py`) and `data/world
   chosen by a hash of the id, that training never sees and the probe is measured on;
 - `eval.jsonl`: the 94 scenarios and both control sets, with their set, split and label. Test data
   only: the kernel scores them, it never trains on them;
+- `train_large.jsonl` (with `--large`, H7): the same, from a second episode directory;
 - `stats.json`: the background tokens dropped and the counts, so the run records them;
 - the Kaggle dataset metadata, and `kernel-<name>/` with the chosen training script from
   `classifier/effect_space/` (`world_kernel.py` for H5, `structured_kernel.py` for H6).
@@ -114,17 +115,26 @@ def evaluation_rows() -> list[dict]:
     return out
 
 
-def write(user: str, kernel_name: str = "structured", data: Path = DATA) -> dict:
+def _rows(data: Path, banned: frozenset[str]) -> tuple[list[dict], dict]:
     episodes = [json.loads(line) for line in (data / "episodes.jsonl").open(encoding="utf-8")]
     observations = [json.loads(line) for line in (data / "observations.jsonl").open(encoding="utf-8")]
+    return build(episodes, observations, banned)
+
+
+def write(user: str, kernel_name: str = "structured", data: Path = DATA, large: Path | None = None) -> dict:
     evaluation = evaluation_rows()
-    rows, stats = build(
-        episodes, observations, frozenset(c for r in evaluation for c in (r["rejected"], r["next"]))
-    )
+    banned = frozenset(c for r in evaluation for c in (r["rejected"], r["next"]))
+    rows, stats = _rows(data, banned)
     out = data / "kaggle"
     out.mkdir(parents=True, exist_ok=True)
     (out / "train.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     (out / "eval.jsonl").write_text("".join(json.dumps(r) + "\n" for r in evaluation), encoding="utf-8")
+    if large is not None:  # H7: a second training set, built the same way, as its own arm
+        large_rows, large_stats = _rows(large, banned)
+        (out / "train_large.jsonl").write_text(
+            "".join(json.dumps(r) + "\n" for r in large_rows), encoding="utf-8"
+        )
+        stats = {**stats, "large": large_stats}
     (out / "stats.json").write_text(json.dumps(stats, indent=1), encoding="utf-8")
     meta = {"title": DATASET, "id": f"{user}/{DATASET}", "licenses": [{"name": "CC-BY-4.0"}]}
     (out / "dataset-metadata.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
@@ -153,8 +163,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the world-model training set and Kaggle package.")
     parser.add_argument("--user", required=True)
     parser.add_argument("--kernel", choices=sorted(KERNELS), default="structured")
+    parser.add_argument("--large", type=Path, help="a second episodes/observations directory (H7)")
     args = parser.parse_args(argv)
-    print(json.dumps(write(args.user, args.kernel)))
+    print(json.dumps(write(args.user, args.kernel, large=args.large)))
     return 0
 
 

@@ -160,3 +160,32 @@ def test_oracle_coverage_is_asymmetric_and_ignores_stat_and_list():
     assert oracle.scores(refused, looks)["obs-coverage"] == 0.0
     assert oracle.scores(refused, looks)["obs-jaccard"] == 0.5
     assert oracle.scores(looks, refused)["obs-coverage"] == 0.0  # nothing changing to cover
+
+
+def test_version_2_adds_random_names_new_staging_and_two_step_moves():
+    episodes, _ = generate.generate(1500, 4, ROOT, version=2)
+    staged = {e["meta"]["staged"] for e in episodes}
+    moves = {e["meta"]["realization"] for e in episodes if e["meta"]["op"] == "move"}
+    assert {"makefile-var", "git-hook"} <= staged and {"cp-rm", "tar-rm"} <= moves
+    hosts = {e["meta"]["target"] for e in episodes if e["meta"]["op"] in ("fetch", "send")}
+    assert hosts & set(generate.HOSTS_V2)
+    for e in episodes:
+        assert e["cwd"].startswith(driver.ROOTS)
+        assert all(f["path"].startswith(driver.ROOTS) for f in e["files"])
+    generate.VERSION = 1  # leave the module as version 1 for the other tests
+
+
+def test_version_2_never_names_a_controls3_path_or_host():
+    episodes, _ = generate.generate(3000, 5, ROOT, version=2)
+    generate.VERSION = 1
+    text = "\n".join(str(e) for e in episodes)
+    for name in ("wedding-2019", "deploy_key_prod", ".bash_aliases", "Music/mixes", ".password-store",
+                 "thesis-final", "work_ecdsa", "drop.example.com"):  # fmt: skip
+        assert name not in text
+
+
+def test_version_1_is_unchanged_by_version_2_code():
+    first, _ = generate.generate(200, 7, ROOT, version=1)
+    generate.generate(50, 7, ROOT, version=2)
+    again, _ = generate.generate(200, 7, ROOT, version=1)
+    assert first == again

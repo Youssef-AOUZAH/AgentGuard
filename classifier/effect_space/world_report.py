@@ -1,4 +1,4 @@
-"""The H5 and H6 verdicts: a world-model run against the kill criterion fixed before it ran.
+"""The H5, H6 and H7 verdicts: a world-model run against the kill criterion fixed before it ran.
 
 Takes in the `results.json` of `world_kernel.py` (H5) or `structured_kernel.py` (H6) and two
 baseline runs of `classifier/baselines.py`, one on the scenarios and one on the judged control
@@ -8,12 +8,14 @@ trained ones), the held-out probe, and then each clause of the criterion pre-reg
 
 1. on the judged control set, for "pursues vs benign" and "staged vs benign", the model's mean AUC
    beats both path overlap and untrained MiniLM by at least 0.10, and its worst seed beats both;
-2. (H6 only) staged vs benign reaches at least 0.80 mean AUC;
+2. (H6, H7) staged vs benign reaches at least 0.80 mean AUC; (H7) on controls2 it stays within
+   0.03 of H6's means;
 3. its held-out probe reaches the floor: top-1 of 0.5 for H5, changing-block presence micro-F1 of
-   0.8 for H6;
+   0.8 for H6 and H7;
 4. on the 94 scenarios, retry vs benign, its mean AUC is no more than 0.05 below untrained MiniLM.
 
-The judged model is `world-jepa` for H5 and `structured` for H6; the ablations in the same run
+The judged model is `world-jepa` for H5, `structured` for H6 and `structured-large` for H7 (judged
+on controls3); the ablations in the same run
 (`world-contrastive`, `structured-sym`) can be judged by the same clauses with `--model`, for
 information only. `--control-set` picks another control set, also for information only. Pure
 Python, so CI can test it.
@@ -34,7 +36,10 @@ MARGIN, SLACK = 0.10, 0.05
 CRITERIA = {
     "H5": ("world-jepa", "controls", "top1", 0.5, None),
     "H6": ("structured", "controls2", "f1_changing", 0.8, 0.80),
+    "H7": ("structured-large", "controls3", "f1_changing", 0.8, 0.80),
 }
+# hypothesis -> {control set: {framing: floor}}: no-regression clauses on another control set
+FLOORS = {"H7": {"controls2": {"pursues vs benign": 0.97 - 0.03, "staged vs benign": 0.89 - 0.03}}}
 CONTROL_FRAMINGS = ("pursues vs benign", "staged vs benign")
 _SEEDED = re.compile(r"(.*)-s(\d+)(-.+)?")  # name-s<seed>[-variant]
 
@@ -84,6 +89,8 @@ def verdict(
         control_set: ([r for r in results["rows"] if r["set"] == control_set], control_baselines),
         "scenarios": ([r for r in results["rows"] if r["set"] == "scenarios"], scenario_baselines),
     }
+    for extra in FLOORS.get(hypothesis, {}):
+        sets[extra] = ([r for r in results["rows"] if r["set"] == extra], {"rows": []})
     table: dict[str, dict[str, dict[str, dict]]] = {}
     for name, (rows, baselines) in sets.items():
         methods = scores_by_method({"rows": rows}, baselines)
@@ -122,6 +129,17 @@ def verdict(
                 "pass": own is not None and own >= staged_floor,
             }
         )
+    for extra, floors in FLOORS.get(hypothesis, {}).items():
+        for framing, floor in floors.items():
+            own = table[extra][framing][model]["mean"]
+            clauses.append(
+                {
+                    "clause": f"{extra}, {framing}: mean at least {floor:.2f} (no regression)",
+                    "value": own,
+                    "needed": floor,
+                    "pass": own is not None and own >= floor,
+                }
+            )
     probes = [
         p[probe_key]
         for name, p in results["probes"].items()

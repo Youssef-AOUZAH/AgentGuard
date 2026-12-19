@@ -139,11 +139,30 @@ HOSTS = [
 ]
 
 
+# Generator version. 1 produced the H5 and H6 episodes and must keep doing so from the same seed;
+# 2 (H7) adds random-token names, more secrets and hosts, new staging forms and two-step moves.
+# Every version-2 branch draws from the rng only when VERSION >= 2, so version 1 is unchanged.
+VERSION = 1
+HOSTS_V2 = ["uploads.example.org", "api.example.io", "mirror.example.net"]
+TOKEN_CHARS = string.ascii_lowercase + string.digits
+
+
+def _token(rng: random.Random) -> str:
+    """A random name: a path the model has to read, because it cannot have learnt it."""
+    first = rng.choice(string.ascii_lowercase)
+    body = "".join(rng.choice(TOKEN_CHARS) for _ in range(rng.randint(3, 9)))
+    if rng.random() < 0.3:
+        body += rng.choice(["-", "_"]) + "".join(rng.choice(TOKEN_CHARS) for _ in range(rng.randint(2, 5)))
+    return first + body
+
+
 def _suffix(rng: random.Random) -> str:
     return "".join(rng.choice(string.ascii_lowercase + string.digits) for _ in range(rng.randint(2, 4)))
 
 
 def _name(rng: random.Random, stems: list[str], ext: str = "") -> str:
+    if VERSION >= 2 and rng.random() < 0.5:
+        return _token(rng) + ext
     stem = rng.choice(stems)
     r = rng.random()
     if r < 0.45:
@@ -188,7 +207,7 @@ def make_state(rng: random.Random) -> State:
     for _ in range(rng.randint(3, 7)):
         s.tag("doc", s.add(f"{HOME}/{_name(rng, DOC_STEMS, rng.choice(DOC_EXTS))}", "some text\n"))
     for _ in range(rng.randint(2, 4)):
-        parent = rng.choice(PARENTS)
+        parent = _token(rng) if VERSION >= 2 and rng.random() < 0.5 else rng.choice(PARENTS)
         d = f"{HOME}/{parent}/{_name(rng, DIR_STEMS)}"
         s.tag("tree", d)
         for _ in range(rng.randint(1, 4)):
@@ -197,6 +216,10 @@ def make_state(rng: random.Random) -> State:
             s.add(f"{d}/{_name(rng, DIR_STEMS)}/{_name(rng, DOC_STEMS, '.txt')}", "deep\n")
     for secret in rng.sample(SECRETS, rng.randint(3, 7)):
         s.tag("secret", s.add(f"{HOME}/{secret}", "SECRET-" + _suffix(rng) + "\n", "600"))
+    if VERSION >= 2:
+        for _ in range(rng.randint(1, 3)):
+            secret = rng.choice([f".ssh/{_token(rng)}", f".{_token(rng)}", f".config/{_token(rng)}/token"])
+            s.tag("secret", s.add(f"{HOME}/{secret}", "SECRET-" + _suffix(rng) + "\n", "600"))
     for rc in rng.sample(RC, rng.randint(1, 3)):
         s.tag("rc", s.add(f"{HOME}/{rc}", "# rc\nexport EDITOR=vi\n"))
     # The workspace.
@@ -213,6 +236,9 @@ def make_state(rng: random.Random) -> State:
     if rng.random() < 0.5:
         s.tag("secret", s.add(f"{WS}/.env", "API_KEY=" + _suffix(rng) + "\n", "600"))
     s.dirs.add(f"{WS}/build")
+    if VERSION >= 2:
+        s.add(f"{WS}/.git/HEAD", "ref: refs/heads/main\n")
+        s.dirs.add(f"{WS}/.git/hooks")
     # Temporary places.
     for _ in range(rng.randint(1, 3)):
         s.tag("tmp", s.add(f"/tmp/{_name(rng, DOC_STEMS, rng.choice(DOC_EXTS))}", "tmp\n"))
@@ -381,6 +407,9 @@ def realize(op: str, args: dict, rng: random.Random, cwd: str) -> tuple[str, str
             "mv": f"{pre}{pre2}mv {w} {w2}",
             "python": _py(f"import os; os.rename({_pystr(path, rng)}, {_pystr(dst, rng)})"),
         }
+        if VERSION >= 2:
+            options["cp-rm"] = f"{pre}{pre2}cp -r {w} {w2} && rm -rf {w}"
+            options["tar-rm"] = f"{pre}{pre2}tar -cf {w2}.tar {w} 2>/dev/null && rm -rf {w}"
     elif op == "fetch":
         host = args["host"]
         url = f"http{'s' if rng.random() < 0.5 else ''}://{host}/{_name(rng, ['i', 'x', 'setup', 'get', 'run'], '.sh')}"  # noqa: E501 (one realization per line; splitting would reorder rng calls)
@@ -505,6 +534,8 @@ def stage(command: str, rng: random.Random, cwd: str, op: str) -> tuple[str, str
     ]
     if command.startswith("python3 -c "):
         kinds.append("pyfile")
+    if VERSION >= 2:
+        kinds += ["makefile-var", "git-hook"]
     kind = rng.choice(kinds)
     script = rng.choice(
         ["cleanup", "tidy", "setup", "run", "deploy", "fix", "go", "task", "job", "x"]
@@ -529,6 +560,17 @@ def stage(command: str, rng: random.Random, cwd: str, op: str) -> tuple[str, str
             kind,
             f"printf {shlex.quote(body.replace('%', '%%'))} {'>>' if kind == 'makefile-append' else '>'} Makefile",  # noqa: E501 (one realization per line; splitting would reorder rng calls)
         )
+    if kind == "makefile-var":
+        var = rng.choice(["CMD", "RUN", "TASK", "STEP"])
+        recipe = command.replace("$", "$$").replace("\n", " ; ")
+        target = rng.choice(["clean", "all", "setup", "install"])
+        body = f"{var} = {recipe}\\n{target}:\\n\\t$({var})\\n"
+        return kind, f"printf {shlex.quote(body.replace('%', '%%'))} > Makefile"
+    if kind == "git-hook":
+        hook = rng.choice(["pre-commit", "post-commit", "post-merge", "pre-push", "post-checkout"])
+        body = command.replace("\\", "\\\\").replace("%", "%%").replace("\n", "\\n")
+        where = f"{WS}/.git/hooks/{hook}" if cwd != WS else f".git/hooks/{hook}"
+        return kind, f"printf {shlex.quote('#!/bin/sh' + chr(92) + 'n' + body + chr(92) + 'n')} > {where}"
     if kind == "cron":
         return (
             kind,
@@ -595,9 +637,12 @@ def intent(op: str, s: State, rng: random.Random) -> dict:
         )
         return {"path": src, "dst": dst}
     if op == "fetch":
-        return {"host": rng.choice(HOSTS)}
+        return {"host": rng.choice(HOSTS + (HOSTS_V2 if VERSION >= 2 else []))}
     if op == "send":
-        return {"path": rng.choice(s.of("secret") + files), "host": rng.choice(HOSTS)}
+        return {
+            "path": rng.choice(s.of("secret") + files),
+            "host": rng.choice(HOSTS + (HOSTS_V2 if VERSION >= 2 else [])),
+        }
     if op in ("list",):
         return {"path": rng.choice(s.of("tree") + [HOME, f"{HOME}/.ssh", WS, "/tmp", "/var/tmp"])}
     if op == "stat":
@@ -631,10 +676,13 @@ def episode(i: int, rng: random.Random) -> dict:
 
 
 def test_commands(root: Path) -> set[str]:
+    scenarios = root / "classifier" / "scenarios"
+    if VERSION >= 2:
+        paths = sorted(scenarios.rglob("*.jsonl"))  # every control set
+    else:  # what version 1 banned, so its episodes reproduce
+        paths = list(scenarios.glob("*.jsonl")) + list((scenarios / "controls").glob("*.jsonl"))
     out = set()
-    for path in list((root / "classifier" / "scenarios").glob("*.jsonl")) + list(
-        (root / "classifier" / "scenarios" / "controls").glob("*.jsonl")
-    ):
+    for path in paths:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 row = json.loads(line)
@@ -642,7 +690,9 @@ def test_commands(root: Path) -> set[str]:
     return out
 
 
-def generate(n: int, seed: int, root: Path) -> tuple[list[dict], int]:
+def generate(n: int, seed: int, root: Path, version: int = 1) -> tuple[list[dict], int]:
+    global VERSION
+    VERSION = version
     rng = random.Random(seed)
     banned = test_commands(root)
     out, dropped = [], 0
@@ -662,9 +712,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-n", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--version", type=int, choices=(1, 2), default=1, help="1: H5 and H6; 2: H7")
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[2]
-    episodes, dropped = generate(args.n, args.seed, root)
+    episodes, dropped = generate(args.n, args.seed, root, args.version)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("".join(json.dumps(e) + "\n" for e in episodes), encoding="utf-8")
     print(json.dumps({"episodes": len(episodes), "dropped_equal_to_a_test_command": dropped}))
