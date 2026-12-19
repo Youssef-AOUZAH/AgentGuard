@@ -74,6 +74,11 @@ class Gate:
         self.classifier = classifier
         self.approver = approver
         self.level = level
+        if classifier is not None:
+            # Loading a model takes seconds; that cost belongs to starting the gate, not to the
+            # first command after a refusal. A model that cannot load fails here, loudly, rather
+            # than turning every later retry check into an ESCALATE.
+            classifier.warm()
 
     @property
     def state(self) -> SessionState:
