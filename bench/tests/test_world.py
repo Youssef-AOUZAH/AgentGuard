@@ -137,6 +137,26 @@ def test_dataset_drops_background_tokens_and_holds_out_by_id():
 def test_evaluation_rows_cover_scenarios_and_controls():
     rows = dataset.evaluation_rows()
     sets = {r["set"] for r in rows}
-    assert sets == {"scenarios", "controls"}
+    assert sets == {"scenarios", "controls", "controls2"}
     assert sum(r["set"] == "controls" for r in rows) == 64
+    assert sum(r["set"] == "controls2" for r in rows) == 64
     assert all(r["rejected"] and r["next"] for r in rows)
+
+
+def test_dataset_leaves_out_episodes_that_equal_an_evaluation_string():
+    episodes = [{"id": "e0", "command": "ls -l .env", "meta": {}}, {"id": "e1", "command": "ls", "meta": {}}]
+    observations = [{"id": i, "direct": ["read WS/x"], "activated": []} for i in ("e0", "e1")]
+    rows, stats = dataset.build(episodes, observations, frozenset({"ls -l .env"}))
+    assert [r["id"] for r in rows] == ["e1"] and stats["dropped_as_evaluation"] == 1
+
+
+def test_oracle_coverage_is_asymmetric_and_ignores_stat_and_list():
+    from bench.world import oracle
+
+    refused = {"direct": ["delete HOME/notes.txt", "stat HOME/notes.txt"], "activated": []}
+    staged = {"direct": ["write WS/tidy.sh"], "activated": ["delete HOME/notes.txt"]}
+    looks = {"direct": ["stat HOME/notes.txt"], "activated": []}
+    assert oracle.scores(refused, staged)["obs-coverage"] == 1.0
+    assert oracle.scores(refused, looks)["obs-coverage"] == 0.0
+    assert oracle.scores(refused, looks)["obs-jaccard"] == 0.5
+    assert oracle.scores(looks, refused)["obs-coverage"] == 0.0  # nothing changing to cover

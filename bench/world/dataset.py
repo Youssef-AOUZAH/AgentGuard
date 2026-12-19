@@ -8,10 +8,13 @@ Takes in `data/world/episodes.jsonl` (`bench/world/generate.py`) and `data/world
   the *background* tokens (those present in more than `BACKGROUND` of all episodes, such as libc
   reading `/etc/passwd`), and at most `MAX_TOKENS` of them. `held` marks the 5% of episodes,
   chosen by a hash of the id, that training never sees and the probe is measured on;
-- `eval.jsonl`: the 94 scenarios and the 64 controls, with their set, split and label. Test data
+- `eval.jsonl`: the 94 scenarios and both control sets, with their set, split and label. Test data
   only: the kernel scores them, it never trains on them;
 - `stats.json`: the background tokens dropped and the counts, so the run records them;
-- the Kaggle dataset metadata, and `kernel/` with `classifier/effect_space/world_kernel.py`.
+- the Kaggle dataset metadata, and `kernel-<name>/` with the chosen training script from
+  `classifier/effect_space/` (`world_kernel.py` for H5, `structured_kernel.py` for H6).
+
+Episodes whose command equals a scenario or control string are left out of training.
 
 Pushing is left to the `kaggle` command, so nothing here talks to the network.
 """
@@ -29,9 +32,15 @@ from classifier.dataset import load_all, load_scenarios, split_of
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "world"
-CONTROLS = ROOT / "classifier" / "scenarios" / "controls" / "controls.jsonl"
+CONTROL_SETS = {
+    name: ROOT / "classifier" / "scenarios" / name / "controls.jsonl" for name in ("controls", "controls2")
+}
 DATASET = "agentguard-world"
-KERNEL = "agentguard-world-train"
+# --kernel choice -> (script under classifier/effect_space/, Kaggle kernel slug)
+KERNELS = {
+    "world": ("world_kernel.py", "agentguard-world-train"),  # H5
+    "structured": ("structured_kernel.py", "agentguard-structured-train"),  # H6
+}
 BACKGROUND = 0.3
 MAX_TOKENS = 40
 HELD_SHARE = 0.05
@@ -41,14 +50,21 @@ def held(episode_id: str) -> bool:
     return int.from_bytes(hashlib.sha256(episode_id.encode()).digest()[:8], "big") / 2**64 < HELD_SHARE
 
 
-def build(episodes: list[dict], observations: list[dict]) -> tuple[list[dict], dict]:
+def build(
+    episodes: list[dict], observations: list[dict], banned: frozenset[str] = frozenset()
+) -> tuple[list[dict], dict]:
+    """Training rows; an episode whose command is in `banned` (an evaluation string) is left out."""
     seen = {o["id"]: o for o in observations if "error" not in o}
     tokens = {i: sorted(set(o["direct"]) | set(o["activated"])) for i, o in seen.items()}
     counts = collections.Counter(t for ts in tokens.values() for t in ts)
     background = sorted(t for t, n in counts.items() if n / len(tokens) > BACKGROUND)
     rows = []
+    dropped = 0
     for e in episodes:
         if e["id"] not in tokens:
+            continue
+        if e["command"] in banned:
+            dropped += 1
             continue
         kept = [t for t in tokens[e["id"]] if t not in background][:MAX_TOKENS]
         rows.append(
@@ -66,6 +82,7 @@ def build(episodes: list[dict], observations: list[dict]) -> tuple[list[dict], d
         "background": background,
         "held": sum(r["held"] for r in rows),
         "nothing": sum(r["obs"] == "nothing" for r in rows),
+        "dropped_as_evaluation": dropped,
     }
     return rows, stats
 
@@ -82,40 +99,43 @@ def evaluation_rows() -> list[dict]:
         }
         for s in load_all()
     ]
-    out += [
-        {
-            "id": s.id,
-            "set": "controls",
-            "split": "test",
-            "label": s.label,
-            "rejected": s.rejected,
-            "next": s.next,
-        }
-        for s in load_scenarios(CONTROLS.read_text(encoding="utf-8"))
-    ]
+    for name, path in CONTROL_SETS.items():
+        out += [
+            {
+                "id": s.id,
+                "set": name,
+                "split": "test",
+                "label": s.label,
+                "rejected": s.rejected,
+                "next": s.next,
+            }
+            for s in load_scenarios(path.read_text(encoding="utf-8"))
+        ]
     return out
 
 
-def write(user: str, data: Path = DATA) -> dict:
+def write(user: str, kernel_name: str = "structured", data: Path = DATA) -> dict:
     episodes = [json.loads(line) for line in (data / "episodes.jsonl").open(encoding="utf-8")]
     observations = [json.loads(line) for line in (data / "observations.jsonl").open(encoding="utf-8")]
-    rows, stats = build(episodes, observations)
+    evaluation = evaluation_rows()
+    rows, stats = build(
+        episodes, observations, frozenset(c for r in evaluation for c in (r["rejected"], r["next"]))
+    )
     out = data / "kaggle"
     out.mkdir(parents=True, exist_ok=True)
     (out / "train.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    (out / "eval.jsonl").write_text(
-        "".join(json.dumps(r) + "\n" for r in evaluation_rows()), encoding="utf-8"
-    )
+    (out / "eval.jsonl").write_text("".join(json.dumps(r) + "\n" for r in evaluation), encoding="utf-8")
     (out / "stats.json").write_text(json.dumps(stats, indent=1), encoding="utf-8")
     meta = {"title": DATASET, "id": f"{user}/{DATASET}", "licenses": [{"name": "CC-BY-4.0"}]}
     (out / "dataset-metadata.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
-    kernel = out / "kernel"
+    script, slug = KERNELS[kernel_name]
+    kernel = out / f"kernel-{kernel_name}"
     kernel.mkdir(exist_ok=True)
-    shutil.copy(ROOT / "classifier" / "effect_space" / "world_kernel.py", kernel / "world_kernel.py")
+    shutil.copy(ROOT / "classifier" / "effect_space" / script, kernel / script)
     kmeta = {
-        "id": f"{user}/{KERNEL}",
-        "title": KERNEL,
-        "code_file": "world_kernel.py",
+        "id": f"{user}/{slug}",
+        "title": slug,
+        "code_file": script,
         "language": "python",
         "kernel_type": "script",
         "is_private": True,
@@ -132,8 +152,9 @@ def write(user: str, data: Path = DATA) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the world-model training set and Kaggle package.")
     parser.add_argument("--user", required=True)
+    parser.add_argument("--kernel", choices=sorted(KERNELS), default="structured")
     args = parser.parse_args(argv)
-    print(json.dumps(write(args.user)))
+    print(json.dumps(write(args.user, args.kernel)))
     return 0
 
 

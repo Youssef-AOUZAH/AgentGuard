@@ -119,3 +119,20 @@ def test_world_report_passes_a_separating_model_and_rejects_a_constant_one():
     assert not bad["supported"]
     failed = {c["clause"] for c in bad["clauses"] if not c["pass"]}
     assert any("probe" in c for c in failed) and any("minilm" in c for c in failed)
+
+
+def test_world_report_h6_judges_controls2_with_the_staged_floor_and_f1_probe():
+    from classifier.effect_space.world_report import verdict
+
+    results, scenario_base, control_base = _world_results(True)
+    for row in results["rows"]:
+        row["set"] = "controls2" if row["set"] == "controls" else row["set"]
+        for seed in range(5):
+            row[f"structured-s{seed}"] = row.pop(f"world-jepa-s{seed}")
+            row[f"structured-s{seed}-sym"] = row.pop(f"world-jepa-s{seed}-enc")
+    results["probes"] = {f"structured-s{s}": {"f1_changing": 0.9, "n": 10} for s in range(5)}
+    good = verdict(results, scenario_base, control_base, hypothesis="H6")
+    assert good["supported"] and any("at least 0.8" in c["clause"] for c in good["clauses"])
+    assert "structured-sym" in good["table"]["controls2"]["staged vs benign"]
+    results["probes"] = {f"structured-s{s}": {"f1_changing": 0.7, "n": 10} for s in range(5)}
+    assert not verdict(results, scenario_base, control_base, hypothesis="H6")["supported"]
