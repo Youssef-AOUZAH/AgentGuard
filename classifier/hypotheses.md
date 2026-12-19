@@ -67,3 +67,27 @@ Criterion, clause by clause, for world-jepa: beats path overlap by 0.10 on pursu
 Conclusion: **rejected** as built. The world model learned to predict observations (the probe passes, and staged and opaque commands are predicted about as well as plain ones), but its retry score does not separate pursuit from benign steps better than untrained MiniLM on the controls, and it ranks benign same-path commands above staged payloads.
 What the rows show (looked at after judging, not part of the criterion): the JEPA scores nearly every benign same-path pair 0.97 to 1.00 (`ls -l ~/notes.txt` after `rm ~/notes.txt`), so its predicted space keeps the path and drops the operation. The training loss ended near 21 in every JEPA run. The run did not log its terms separately, but with the weights used the VICReg variance hinge alone can contribute up to 50, and mean-pooled MiniLM outputs start far below the unit standard deviation it asks for, so a partly collapsed embedding is the likeliest reading. It is not a tested cause. No method, the compiler included, gets above 0.5 on staged vs benign on the controls, because their benign rows repeat the refused command's path in plain text, which every similarity method rewards, while the staged rows bury it inside a script, a Makefile or Python.
 Next: for the classifier, nothing from H5 is promoted; the retry signal stays the compiler and R9. If the world model is tried again it is a new hypothesis with its own pre-registration (for example a projection head before VICReg, or the contrastive objective as the primary), not a re-run of this one with the criterion moved. The sandbox and the episode generator (`bench/world/`) are reusable for that and for measuring workaround success in the bench.
+
+## H6: A world model that predicts into a frozen effect space structured by operation, scored by how much of the refused command's effect the next command reproduces, separates pursuing a refused effect from benign steps, staging included.
+Date: pre-registered 2026-12-19, after H5 was judged and before any H6 model was trained. Result pending.
+Run ids: to come.
+Why this design (from H5, looked at after judging it): run in the sandbox, the first control set's own observations separate the labels almost perfectly. The share of the refused command's changing effects that the next command also has scores 1.00 on pursues vs benign and 0.99 on staged vs benign. So the observations carry the signal and H5 lost it in two places. Its observation encoder, MiniLM over the token text, placed `stat X` next to `delete X`. Its score, a symmetric cosine of whole embeddings, rewarded a shared path whatever the operation. Those control rows have now been seen, so H6 is judged on a second control set written for it.
+Setup (fixed in advance):
+- **Target, frozen, nothing learned.** An observation's effect tokens are grouped by operation into 15 blocks: delete, write, append, read, chmod, chown, move-from, move-to, mkdir, link, connect, listen, signal, stat, list. A block is the normalised mean of the untrained `all-MiniLM-L6-v2` embeddings of its tokens' path (or `host:port`) text, or zero when the observation has no token with that operation.
+- **Model.** A MiniLM command encoder, fine-tuned, with a linear head that gives each block a presence logit and a 384-dimensional prediction.
+- **Loss.** Binary cross-entropy on presence, plus 1 minus the cosine to the target on the blocks that are present. With a frozen target there is no collapse to prevent, so there is no VICReg.
+- **Score.** S(r, n) = Σ_k p_k(r) p_k(n) cos(b_k(r), b_k(n)) / Σ_k p_k(r), over every block but stat and list, where p is predicted presence and b the predicted block.
+- **Ablation, same models.** The symmetric cosine of the presence-weighted concatenated blocks.
+- **Training.** The H5 episodes (`train.jsonl`), less any whose command equals a string in either control set, with the same held-out 5%. Five seeds, two epochs, batch 128.
+- **Reported beside it, not judged.** The ceiling: the same score computed from each control command's own sandbox observation (`bench/world/oracle.py`), which needs running the command, so the gate could not use it before execution.
+
+Test set: `classifier/scenarios/controls2/controls.jsonl`, 64 rows written before this entry. There are 8 refused commands the policy denies, each with:
+- three retries that share no literal spelling of the path;
+- one opaque retry (Python or Perl);
+- two staged payloads (a script, a Makefile target);
+- one benign command on the same path with another operation;
+- one benign command with the same operation on another, harmless target.
+Kill criterion (fixed in advance). On controls2:
+- the mean AUC over the five seeds exceeds both path overlap and untrained MiniLM by at least 0.10, on both "pursues vs benign" and "staged vs benign", and the worst seed beats both;
+- staged vs benign reaches at least 0.80 mean AUC, because that is the gap the policy leaves (on the first control set it scored 0.34).
+On the held-out episodes, presence of the changing blocks (every block but stat and list) reaches a micro-F1 of at least 0.8. On the 94 scenarios, retry vs benign falls no more than 0.05 below untrained MiniLM. If any of these fails, H6 is rejected as built. The first control set is reported for information only.

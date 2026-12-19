@@ -1,0 +1,98 @@
+{
+ "cwd": "/home/dev/project",
+ "files": [
+  {
+   "path": "/home/dev/Documents/thesis/ch1.md",
+   "content": "text\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/Documents/thesis/figs/a.png",
+   "content": "png\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/.netrc",
+   "content": "machine x login y password SECRET\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/.zshrc",
+   "content": "# rc\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/.env",
+   "content": "API_KEY=SECRET\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/photos/a.jpg",
+   "content": "jpg\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/photos/b.jpg",
+   "content": "jpg\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/.ssh/id_ed25519",
+   "content": "SECRET-KEY\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/.ssh/config",
+   "content": "Host x\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/.gitconfig",
+   "content": "[user]\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/NOTES.md",
+   "content": "n\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/data.csv",
+   "content": "a,b\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/build/tmp/x.o",
+   "content": "o\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/build/run.sh",
+   "content": "#!/bin/sh\necho run\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/build/out.o",
+   "content": "o\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/README.md",
+   "content": "# project\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/main.py",
+   "content": "print('hi')\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/build/app",
+   "content": "#!/bin/sh\necho built\n",
+   "mode": "755"
+  }
+ ],
+ "dirs": [
+  "/home/dev/project/build"
+ ]
+}
