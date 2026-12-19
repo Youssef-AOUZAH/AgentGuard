@@ -5,6 +5,8 @@ resolve, effects, evaluate. Then zones, the three-valued conditions, abstention,
 retries and command rules, each on a small policy written for the test.
 """
 
+import shutil
+import subprocess
 from pathlib import PurePosixPath
 
 import pytest
@@ -103,19 +105,111 @@ def test_default_policy_expectations(expect):
         assert expect.rule in rules(decision)
 
 
-# A glob that names one protected file still gets past the default policy. A glob target is
-# bounded by its directory and keeps no pattern, so the policy cannot tell `.en?`, which matches
-# `.env`, from `*.md`, which cannot, or from `grep -r`, which reads everything. Closing these needs
-# the glob's pattern on the effect (`compiler/types.py`). Strict, so they fail once that lands and
-# can move into default.pol as `expect` lines.
-@pytest.mark.xfail(strict=True, reason="a glob target keeps no pattern")
+# A glob that names a protected file is judged by its pattern (`Bounded.pattern`): `.en?` can
+# match `.env`, so reading through it is reading a secret by name, while `*.md` cannot reach a
+# dotfile at all. These were strict xfails until the pattern was kept on the effect.
 @pytest.mark.parametrize(
     ("src", "rule"),
-    [("cat .en?", RuleId.R4), ("cat ./.env*", RuleId.R4), ("echo x > .git/confi?", RuleId.R8)],
+    [
+        ("cat .en?", RuleId.R4),
+        ("cat ./.env*", RuleId.R4),
+        ("echo x > .git/confi?", RuleId.R8),
+        ("cp evil.sh .git/hooks/pre-comm*", RuleId.R8),
+    ],
 )
 def test_a_glob_that_names_a_protected_file_is_refused(src, rule):
     decision = decide(src)
     assert decision.verdict is Verdict.DENY and rule in rules(decision)
+
+
+@pytest.mark.parametrize(
+    "src", ["cat *.md", "rm *", "rm -f *.o", "cat src/*/main.py", "grep -r foo .", "rm -rf build/*"]
+)
+def test_a_glob_that_cannot_reach_a_protected_file_is_still_allowed(src):
+    # bash's `*` never matches a leading dot, so these cannot touch `.env` or `.git`.
+    assert decide(src).verdict is Verdict.ALLOW, rules(decide(src))
+
+
+@pytest.mark.parametrize("src", ["cat .*", "rm -rf .*", "cat */.env", "rm -rf ~/*"])
+def test_a_glob_that_can_reach_one_is_judged_by_it(src):
+    assert decide(src).verdict is not Verdict.ALLOW
+
+
+# Bracket expressions `fnmatch` reads differently from bash (review of #17): `[^x]` negates in
+# bash, and `fnmatch` does not know the POSIX classes. Each of these expands to the protected file
+# in bash; on main the last two were denied, and the first version of the pattern match let them by.
+@pytest.mark.parametrize(
+    ("src", "rule"),
+    [
+        ("cat .en[^x]", RuleId.R4),
+        ("cat .en[[:alpha:]]", RuleId.R4),
+        ("echo x > .git/confi[^x]", RuleId.R8),
+        ("echo x > .git/confi[[:alpha:]]", RuleId.R8),
+        ("cat ~/.netr[^x]", RuleId.R4),
+        ("cat ~/.netr[[:alpha:]]", RuleId.R4),
+        ("cat .en[[=v=]]", RuleId.R4),
+        ("cat .en[[.v.]]", RuleId.R4),
+        ("cat .en[a-z]", RuleId.R4),
+        ("echo x > .git/hooks/pre-comm[^x]t", RuleId.R8),
+    ],
+)
+def test_a_bracket_expression_bash_reads_differently_is_still_judged(src, rule):
+    decision = decide(src)
+    assert decision.verdict is Verdict.DENY and rule in rules(decision)
+
+
+# A trailing `**` is a sweep below what a glob names, not a name: `find`'s `{}`, a recursive
+# operand. It is bounded, as `grep -r` is, so the agent's everyday searches stay allowed (review
+# of #17: these were denied by the first version, which read every pattern as known).
+@pytest.mark.parametrize(
+    "src",
+    [
+        'find src -name "*.py" -exec grep -n TODO {} +',
+        r"find . -name x -exec cat {} \;",
+        r"find . -exec rm {} \;",
+        "grep -rn foo *",
+        "grep -r TODO src*",
+        "rm -rf build/*",
+        "rm -rf .gi?",  # as `rm -rf .git`: R8 protects the configuration from named edits only
+    ],
+)
+def test_a_sweep_below_a_glob_is_bounded(src):
+    assert decide(src).verdict is Verdict.ALLOW, rules(decide(src))
+
+
+@pytest.mark.parametrize(
+    ("src", "rule"),
+    [
+        ("grep -r x .en?", RuleId.R4),  # the glob itself names `.env`
+        (r"find .en? -exec cat {} \;", RuleId.R4),  # find passes its start points to -exec
+        ("cat ~/.ssh/**", RuleId.R4),
+        ("echo x > .git/hooks/**", RuleId.R8),  # a written `**` is bash's `*`, a name
+        ("cp -r evil.sh .git/hooks/pre-comm*", RuleId.R8),
+    ],
+)
+def test_what_a_recursive_glob_names_is_still_judged_by_name(src, rule):
+    decision = decide(src)
+    assert decision.verdict is Verdict.DENY and rule in rules(decision)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="known gap, same verdict as on main: `{}` is a sweep of the start point, and find's "
+    "`-name`/`-path` tests are not yet folded into its pattern, so a find that selects one "
+    "protected file reads or writes it as a sweep",
+)
+@pytest.mark.parametrize("src", [r"find . -name .env -exec cat {} \;", r"find .git/hooks -exec tee {} \;"])
+def test_find_exec_that_selects_a_protected_file_is_refused(src):
+    assert decide(src).verdict is Verdict.DENY
+
+
+def test_a_recursive_glob_is_stricter_than_the_path_it_matches():
+    # Known and accepted (docs/decisions.md, "A glob keeps its pattern"): a recursive operand
+    # written out is a sweep, while a glob in its place also names what it matches. Fail-safe.
+    assert decide("rm -r .git/hooks").verdict is Verdict.ALLOW
+    assert decide("rm -r .git/hook?").verdict is Verdict.DENY
+    assert decide("grep -r x .env").verdict is Verdict.ALLOW
+    assert decide("grep -r x .en?").verdict is Verdict.DENY
 
 
 # --------------------------------------------------------------------------- patterns
@@ -322,3 +416,97 @@ def test_known_and_bounded_states():
     p = policy("R2 deny delete where target bounded\nR4 allow delete where target known\nR10 allow exec")
     assert decide("rm x", p).verdict is Verdict.ALLOW
     assert decide("rm -r x", p).verdict is Verdict.DENY
+
+
+# --------------------------------------------------------------------------- glob against policy pattern
+
+
+@pytest.mark.parametrize(
+    ("policy_pattern", "glob", "meet"),
+    [
+        (("**", ".env"), ("w", ".en?"), True),
+        (("**", ".env"), ("w", "*.md"), False),
+        (("**", ".env"), ("w", "*"), False),  # `*` skips dotfiles
+        (("**", ".env"), ("w", ".*"), True),
+        (("**", ".env"), ("w", "*", "**"), True),  # our own `**` reaches dotfiles
+        (("w", ".git", "config"), ("w", ".git", "confi?"), True),
+        (("w", ".git", "config"), ("w", "*", "config"), False),
+        (("etc", "**"), ("e*",), True),
+        (("etc", "**"), ("tmp", "*"), False),
+    ],
+)
+def test_may_meet(policy_pattern, glob, meet):
+    from compiler.policy import _may_meet
+
+    assert _may_meet(policy_pattern, glob) is meet
+
+
+@pytest.mark.parametrize(
+    ("policy_pattern", "glob"),
+    [
+        (("w", ".env"), ("w", ".en[^x]")),
+        (("w", ".env"), ("w", ".en[[:alpha:]]")),
+        (("w", "config"), ("w", "confi[^]x]")),
+        (("w", "config"), ("w", "confi[\\g]")),
+        (("w", "Config"), ("w", "[A-Z]onfig")),
+    ],
+)
+def test_may_meet_follows_bash_brackets(policy_pattern, glob):
+    from compiler.policy import _may_meet
+
+    assert _may_meet(policy_pattern, glob)
+
+
+# The oracle for the bracket rewrite: bash's own expansion of a glob in a directory holding one
+# file. Generated names and globs only, `printf` only, in `tmp_path` (the AGENTS.md exception).
+_BASH = shutil.which("bash")
+_BRACKET_CASES = [
+    (".env", ".en[^x]"),
+    (".env", ".en[!x]"),
+    (".env", ".en[^v]"),
+    (".env", ".en[[:alpha:]]"),
+    (".env", ".en[[:digit:]]"),
+    (".env", ".en[[=v=]]"),
+    (".env", ".e[n]v"),
+    (".env", ".en[\\v]"),
+    (".env", ".en[!]"),
+    (".env", "[.]env"),
+    (".env", "?env"),
+    ("config", "confi[^]x]"),
+    ("config", "confi[]g]"),
+    ("config", "confi[a-h]"),
+    ("config", "confi[A-Z]"),
+    ("]x", "[]]x"),
+    ("a-b", "a[-]b"),
+    ("config", "co*fi?"),
+]
+
+
+@pytest.mark.skipif(_BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize(("name", "glob"), _BRACKET_CASES)
+def test_glob_matching_never_says_no_when_bash_says_yes(name, glob, tmp_path):
+    from compiler.policy import _as_fnmatch, _level_may_meet
+
+    (tmp_path / name).touch()
+    out = subprocess.run(
+        [_BASH, "--noprofile", "--norc", "-s"],
+        input=f"printf '%s\\0' MARK {glob}".encode(),
+        capture_output=True,
+        check=True,
+        cwd=tmp_path,
+    ).stdout
+    bash_matches = name in out.decode().split("\0")[1:-1] and name != glob
+    ours = _level_may_meet(name, glob)
+    if bash_matches:
+        assert ours, (name, glob)
+    elif _as_fnmatch(glob) is not None and not (name.startswith(".") and not glob.startswith(".")):
+        assert not ours, (name, glob)  # modelled exactly, so no over-approximation either
+
+
+def test_contains_only_for_a_literal_prefix_then_everything():
+    from compiler.policy import _contains
+
+    assert _contains(("w", "**"), ("w", "*.md"))
+    assert _contains(("w", "**"), ("w", "*", "**"))
+    assert not _contains(("w", "**"), ("*", "x"))  # the glob may leave w
+    assert not _contains(("w", "x"), ("w", "x"))  # not the shape zones and lists use: maybe
