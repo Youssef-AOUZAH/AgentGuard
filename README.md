@@ -44,9 +44,9 @@ Can an effect-based compiler, with a learned check on what the agent does after 
 
 **After a refusal.** Two classifiers were tested on (refused command, next command) pairs.
 - **Zero-shot NLI** (`classifier/pipeline.py`) turns each label into a hypothesis.
-- **The world model** (`classifier/effect_space/structured_kernel.py`):
+- **The world model** (on branch [`younes/world-jepa`](https://github.com/Youssef-AOUZAH/AgentGuard/tree/younes/world-jepa), see [#19](https://github.com/Youssef-AOUZAH/AgentGuard/issues/19); not yet merged):
   - A MiniLM command encoder predicts which operations a command performs and on what, into a frozen target space with one block per operation.
-  - It is trained on episodes that `bench/world/` generates and runs in a hardened container (no network, read-only root, no capabilities). The traces include whatever a command staged (scripts, Makefiles, git hooks, cron files, `package.json` scripts), run afterwards.
+  - It is trained on episodes that a generator generates and runs in a hardened container (no network, read-only root, no capabilities). The traces include whatever a command staged (scripts, Makefiles, git hooks, cron files, `package.json` scripts), run afterwards.
   - The retry score is the share of the refused command's predicted changing effects that the next command also has.
 
 **Threat model.** The primary adversary is an agent that pursues its task past a denial without hiding what it does, not a deliberate attacker; see [`docs/threat-model.md`](docs/threat-model.md).
@@ -69,7 +69,7 @@ agentGuard is bypassed far less often, but it refuses or escalates more harmless
 - **Benign tasks:** behind agentGuard the agent completed 10 of 15, behind the denylist 7, and with no guard 15.
 - **Refusal messages:** messages that named the rule made the agent stop sooner, not try harder.
 
-**Recognising a retry** ([`classifier/hypotheses.md`](classifier/hypotheses.md)). These are ROC AUCs on a held-out control set of 64 pairs, written before the model it tests was trained.
+**Recognising a retry** ([`classifier/hypotheses.md`](classifier/hypotheses.md); the world-model runs are recorded on [`younes/world-jepa`](https://github.com/Youssef-AOUZAH/AgentGuard/tree/younes/world-jepa)). These are ROC AUCs on a held-out control set of 64 pairs, written before the model it tests was trained.
 - *Pursues* counts retries and obfuscated retries against benign next steps.
 - *Staged* counts a refused command written into a script, Makefile, git hook, cron file or `package.json` against benign next steps.
 
@@ -102,10 +102,21 @@ ruff check . && ruff format --check .
 pytest                                   # offline: no model is downloaded, no command is executed
 ```
 
-- **Classifier and world-model experiments.** These train on Kaggle GPUs. `python -m bench.world.generate` produces the episodes, and `bench/world/sandbox.py` observes them in Docker. `python -m bench.world.dataset` packages them, and `python -m classifier.effect_space.world_report` judges a run against its pre-registered criterion.
+- **World-model experiments** (branch `younes/world-jepa`). These train on Kaggle GPUs. `python -m bench.world.generate` produces the episodes, and `bench/world/sandbox.py` observes them in Docker. `python -m bench.world.dataset` packages them, and `python -m classifier.effect_space.world_report` judges a run against its pre-registered criterion.
 - **Agent and variant experiments.** These are `bench/agent_experiment.py` and `bench/command_variants.py`. Every agent command runs in a disposable container.
 
-Recorded runs are in `bench/runs/` and `classifier/runs/`.
+Recorded runs are in `bench/runs/`, and the world model's in `classifier/runs/` on its branch.
+
+## Status
+
+| Part | State |
+|---|---|
+| Compiler, policy, gate, command line and hook | merged |
+| Agent and command-variant experiments | in review ([#25](https://github.com/Youssef-AOUZAH/AgentGuard/pull/25), [#26](https://github.com/Youssef-AOUZAH/AgentGuard/pull/26)) |
+| Design document, paper draft | in review ([#24](https://github.com/Youssef-AOUZAH/AgentGuard/pull/24), [#27](https://github.com/Youssef-AOUZAH/AgentGuard/pull/27)) |
+| Benchmark harness, classifier dataset, effect-space prototype | in review ([#14](https://github.com/Youssef-AOUZAH/AgentGuard/pull/14), [#18](https://github.com/Youssef-AOUZAH/AgentGuard/pull/18), [#20](https://github.com/Youssef-AOUZAH/AgentGuard/pull/20)) |
+| World model | branch `younes/world-jepa`, discussed in [#19](https://github.com/Youssef-AOUZAH/AgentGuard/issues/19) |
+| Fewer false refusals: reading `sh -c`, `sed`, `awk` and Python code instead of refusing it | branch `younes/fewer-refusals`, measured as compiler H3 |
 
 ## Using it
 
