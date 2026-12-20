@@ -252,3 +252,283 @@ def _sed_filename(s: _Cursor) -> str:
     if not name:
         raise Refused("sed: a file command with no file name")
     return name
+
+
+# --------------------------------------------------------------------------- awk
+
+_AWK_KEYWORDS = frozenset(
+    "BEGIN END BEGINFILE ENDFILE function func if else while for do break continue next nextfile"
+    " exit return delete in getline print printf".split()
+)
+_AWK_FORBIDDEN = {
+    "ARGV": "an awk program that changes ARGV can read any file",
+    "ARGC": "an awk program that changes ARGC can read any file",
+}
+# After these tokens a `/` begins a regular expression rather than a division.
+_AWK_REGEX_AFTER = frozenset(
+    "{ } ( ; , ! ~ !~ && || ? : = += -= *= /= %= ^= == <= >= != < > + - * % ^"
+    " print printf return do else in ctrl)".split()
+) | {"", "\n"}
+_AWK_OPERATORS = tuple(
+    "&& || == <= >= != !~ ++ -- += -= *= /= %= ^= >> |& { } ( ) [ ] ; , ! ~ ? : = < > + - * / % ^ | $".split()
+)
+_AWK_ESCAPES = {
+    "n": "\n",
+    "t": "\t",
+    "\\": "\\",
+    '"': '"',
+    "/": "/",
+    "a": "\a",
+    "b": "\b",
+    "f": "\f",
+    "r": "\r",
+    "v": "\v",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class _Token:
+    """`text` is the source text, except that every string is `"`, so no string's value can be
+    mistaken for an operator; its value is in `value`."""
+
+    kind: str  # name, number, string, regex, op, newline
+    text: str
+    value: str = ""
+
+
+def _awk_tokens(program: str) -> list[_Token]:
+    tokens: list[_Token] = []
+    prev = ""  # the previous significant token, for the regex-or-division decision
+    parens: list[bool] = []  # for each open `(`, whether it opens an if/while/for condition
+    i, n = 0, len(program)
+    while i < n:
+        ch = program[i]
+        if ch in " \t\r":
+            i += 1
+            continue
+        if ch == "\\" and program[i + 1 : i + 2] == "\n":
+            i += 2
+            continue
+        if ch == "#":
+            while i < n and program[i] != "\n":
+                i += 1
+            continue
+        if ch == "\n":
+            tokens.append(_Token("newline", "\n"))
+            prev = "\n"
+            i += 1
+            continue
+        if ch == '"':
+            value, i = _awk_string(program, i + 1)
+            tokens.append(_Token("string", '"', value))
+            prev = "string"
+            continue
+        if ch == "/" and prev in _AWK_REGEX_AFTER:
+            i = _awk_regex_end(program, i + 1)
+            tokens.append(_Token("regex", ""))
+            prev = "regex"
+            continue
+        if ch.isalpha() or ch == "_":
+            j = i
+            while j < n and (program[j].isalnum() or program[j] == "_"):
+                j += 1
+            word = program[i:j]
+            tokens.append(_Token("name", word))
+            prev = word if word in _AWK_KEYWORDS else "name"
+            i = j
+            continue
+        if ch.isdigit() or ch == "." and program[i + 1 : i + 2].isdigit():
+            j = i
+            while j < n and (
+                program[j].isalnum() or program[j] == "." or program[j] in "+-" and program[j - 1] in "eE"
+            ):
+                j += 1
+            tokens.append(_Token("number", program[i:j]))
+            prev = "number"
+            i = j
+            continue
+        for op in _AWK_OPERATORS:
+            if program.startswith(op, i):
+                break
+        else:
+            raise Refused(f"awk: character {ch!r} is not modelled")
+        if op == "(":
+            last = tokens[-1].text if tokens else ""
+            parens.append(last in ("if", "while", "for"))
+        if op == ")":
+            if not parens:
+                raise Refused("awk: unbalanced parentheses")
+            tokens.append(_Token("op", ")"))
+            prev = "ctrl)" if parens.pop() else ")"
+            i += 1
+            continue
+        tokens.append(_Token("op", op))
+        prev = op
+        i += len(op)
+    return tokens
+
+
+def _awk_string(program: str, i: int) -> tuple[str, int]:
+    out: list[str] = []
+    while i < len(program):
+        ch = program[i]
+        if ch == '"':
+            return "".join(out), i + 1
+        if ch == "\n":
+            raise Refused("awk: a newline inside a string")
+        if ch == "\\":
+            nxt = program[i + 1 : i + 2]
+            if nxt in _AWK_ESCAPES:
+                out.append(_AWK_ESCAPES[nxt])
+                i += 2
+                continue
+            if nxt == "\n":
+                i += 2
+                continue
+            raise Refused(f"awk: string escape \\{nxt} is not modelled")
+        out.append(ch)
+        i += 1
+    raise Refused("awk: an unterminated string")
+
+
+def _awk_regex_end(program: str, i: int) -> int:
+    bracket = False
+    while i < len(program):
+        ch = program[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "\n":
+            raise Refused("awk: a newline inside a regular expression")
+        if bracket:
+            if ch == "]":
+                bracket = False
+        elif ch == "[":
+            bracket = True
+            if program[i + 1 : i + 2] == "^":
+                i += 1
+            if program[i + 1 : i + 2] == "]":
+                i += 1
+        elif ch == "/":
+            return i + 1
+        i += 1
+    raise Refused("awk: an unterminated regular expression")
+
+
+_AWK_END = frozenset({";", "\n", "}"})
+
+
+def read_awk(program: str) -> Reading:
+    """A POSIX awk (or gawk) program. Files it names in literal strings after `>`, `>>`, `<` of
+    getline become writes, appends and reads; `system("...")`, `print | "..."` and
+    `"..." | getline` run that text with sh. A redirection or command that is not one literal
+    string is unseen, and a command we cannot see is refused."""
+    out = Reading()
+    tokens = _awk_tokens(program)
+    n = len(tokens)
+    for i, tok in enumerate(tokens):
+        if tok.kind == "op" and tok.text == "@" or tok.kind == "name" and tok.text in _AWK_FORBIDDEN:
+            raise Refused(_AWK_FORBIDDEN.get(tok.text, "awk @ forms are not modelled"))
+        if tok.kind == "name" and tok.text == "system":
+            if (
+                i + 3 < n
+                and tokens[i + 1].text == "("
+                and tokens[i + 2].kind == "string"
+                and tokens[i + 3].text == ")"
+            ):
+                out.runs.append(tokens[i + 2].value)
+            else:
+                raise Refused("awk system() runs a command we cannot see")
+        elif tok.kind == "name" and tok.text == "getline":
+            if i > 0 and tokens[i - 1].text in ("|", "|&"):
+                command = tokens[i - 2] if i > 1 else None
+                before = tokens[i - 3].text if i > 2 else ""
+                starts = ("(", ";", "{", "\n", "}", "")
+                if command is None or command.kind != "string" or before not in starts:
+                    raise Refused("awk: a command piped into getline that we cannot see")
+                out.runs.append(command.value)
+                continue
+            j = i + 1
+            if j < n and tokens[j].kind == "name" and tokens[j].text not in _AWK_KEYWORDS:
+                j += 1
+                while j < n and tokens[j].text == "[":  # an array element: skip its subscript
+                    depth = 0
+                    while j < n:
+                        depth += {"[": 1, "]": -1}.get(tokens[j].text, 0)
+                        j += 1
+                        if depth == 0:
+                            break
+            if j < n and tokens[j].text == "<":
+                target = tokens[j + 1] if j + 1 < n else None
+                if (
+                    target is not None
+                    and target.kind == "string"
+                    and (j + 2 >= n or tokens[j + 2].text in _AWK_END | {")"})
+                ):
+                    if target.value.startswith("/inet"):
+                        raise Refused("awk: gawk opens a network connection for /inet paths")
+                    if target.value != "-":
+                        out.reads.append(target.value)
+                else:
+                    out.unseen_reads += 1
+        elif tok.kind == "name" and tok.text in ("print", "printf"):
+            _awk_print(tokens, i + 1, out)
+        elif tok.kind == "op" and tok.text in ("|", "|&"):
+            if i + 1 < n and tokens[i + 1].text == "getline":
+                continue  # handled at the getline
+            if not _awk_in_print(tokens, i):
+                raise Refused("awk: a pipe outside print and getline")
+    return out
+
+
+def _awk_print(tokens: list[_Token], start: int, out: Reading) -> None:
+    """Find the redirection of one print statement: the first `>`, `>>`, `|` or `|&` outside
+    parentheses and brackets, before the statement ends."""
+    depth = 0
+    i = start
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok.text in ("(", "["):
+            depth += 1
+        elif tok.text in (")", "]"):
+            if depth == 0:
+                return  # the print was inside parentheses: `if (x) print`... ends here
+            depth -= 1
+        elif depth == 0 and tok.text in _AWK_END:
+            return
+        elif depth == 0 and tok.kind == "op" and tok.text in (">", ">>", "|", "|&"):
+            target = tokens[i + 1 : i + 2]
+            alone = i + 2 >= len(tokens) or tokens[i + 2].text in _AWK_END
+            literal = target[0].value if target and target[0].kind == "string" and alone else None
+            if tok.text in ("|", "|&"):
+                if literal is None:
+                    raise Refused("awk prints to a command we cannot see")
+                out.runs.append(literal)
+            elif literal is None:
+                out.unseen_writes += 1
+            elif literal.startswith("/inet"):
+                raise Refused("awk: gawk opens a network connection for /inet paths")
+            elif literal not in ("/dev/stdout", "/dev/stderr", "-"):
+                (out.appends if tok.text == ">>" else out.writes).append(literal)
+            return
+        i += 1
+
+
+def _awk_in_print(tokens: list[_Token], index: int) -> bool:
+    """Whether the pipe at `index` is the redirection of a print statement."""
+    depth = 0
+    i = index - 1
+    while i >= 0:
+        tok = tokens[i]
+        if tok.text in (")", "]"):
+            depth += 1
+        elif tok.text in ("(", "["):
+            if depth == 0:
+                return False
+            depth -= 1
+        elif depth == 0 and tok.kind == "name" and tok.text in ("print", "printf"):
+            return True
+        elif depth == 0 and tok.text in _AWK_END:
+            return False
+        i -= 1
+    return False

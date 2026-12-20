@@ -585,6 +585,63 @@ def test_sed_argument_we_cannot_see_may_be_an_option_anywhere():
     assert (K.WRITE, None, Unknown) in found and (K.UNKNOWN, Program("sed"), Known) in found
 
 
+# --------------------------------------------------------------------------- awk
+
+
+@pytest.mark.parametrize(
+    "src",
+    ["awk '{print $2}' f", "awk -F, '{s += $3} END {print s / 2}' f", "awk -v n=3 'NR < n' f n=4 -",
+     "gawk '/a\\/b[/]/ {n++} END {print n}' f", "awk 'BEGIN{x = 1e-3} {print x, $0}' f",
+     "awk '{ if ($1 > 3) print $2 }' f", "awk '{print $0 > \"/dev/stderr\"}' f"],
+)  # fmt: skip
+def test_awk_that_only_prints_reads_its_operands(src):
+    found = effects(src)
+    assert has(src, K.READ, WS / "f"), found
+    assert not any(e[0] in (K.WRITE, K.APPEND, K.DELETE, K.UNKNOWN, K.INTERPRET) for e in found), found
+
+
+@pytest.mark.parametrize(
+    ("src", "kind", "target"),
+    [
+        ("awk '{print > \"out.txt\"}' f", K.WRITE, WS / "out.txt"),
+        ('awk \'{print ")" > "out.txt"}\' f', K.WRITE, WS / "out.txt"),  # a string is not a parenthesis
+        ('awk \'BEGIN{print "x" >> "/etc/hosts"}\'', K.APPEND, PurePosixPath("/etc/hosts")),
+        (
+            "awk 'BEGIN{while ((getline l < \"/etc/shadow\") > 0) print l}'",
+            K.READ,
+            PurePosixPath("/etc/shadow"),
+        ),
+        ("awk 'BEGIN{system(\"rm -rf build\")}'", K.DELETE, WS / "build"),
+        ('awk \'BEGIN{print "x" | "rm -rf build"}\'', K.DELETE, WS / "build"),
+        ("awk 'BEGIN{\"rm -rf build\" | getline}'", K.DELETE, WS / "build"),
+    ],
+)
+def test_awk_files_and_commands_named_in_the_program(src, kind, target):
+    assert any(e[0] is kind and e[1] == target for e in effects(src)), effects(src)
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "awk -f prog.awk f",
+        'awk "$PROG" f',
+        "awk 'BEGIN{system(cmd)}'",
+        "awk '{print | $1}' f",
+        "awk '{$1 | getline}' f",
+        "awk 'BEGIN{ARGV[1] = \"/etc/shadow\"} {print}' f",
+        "gawk '@load \"x\"'",
+        'gawk \'BEGIN{print "x" > "/inet/tcp/0/example.com/80"}\'',
+        "awk '{print | \"sh\"}' f",  # sh reads awk's output, which is not known text
+    ],
+)
+def test_awk_we_cannot_follow_is_code(src):
+    assert unknown_of(src, K.INTERPRET), effects(src)
+
+
+def test_awk_redirect_to_a_computed_name_is_an_unseen_write():
+    assert unknown_of("awk '{print > $2}' f", K.WRITE)
+
+
 # --------------------------------------------------------------------------- filters and friends
 
 

@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from compiler.knowledge.base import (
     ANY_DEPTH,
+    APPEND,
     CHDIR,
     DELETE,
     ENV,
@@ -40,7 +41,7 @@ from compiler.knowledge.base import (
     parse,
     unknown,
 )
-from compiler.knowledge.programs import Refused, read_sed
+from compiler.knowledge.programs import Reading, Refused, read_awk, read_sed
 
 # ---- the session
 
@@ -331,8 +332,75 @@ for _name in ("python", "python3"):
 TABLE["node"] = _scripting("-e -p --eval --print")
 TABLE["perl"] = _scripting("-e -E")
 TABLE["ruby"] = _scripting("-e")
-for _name in ("awk", "gawk", "mawk", "source", "."):
+for _name in ("source", "."):
     TABLE[_name] = lambda name, args: _interpret(f"{name} runs code we do not parse")
+
+
+def reading_wants(name: str, reading: Reading) -> list[Want]:
+    """What a program read by `programs` does, as wants. Shell commands it runs are read as `sh`
+    code; a file operation whose path we cannot see is a read or write of an unseen path."""
+    wants: list[Want] = [OnPath(READ, Field(p)) for p in reading.reads]
+    wants += [OnPath(WRITE, Field(p)) for p in reading.writes + reading.makes]
+    wants += [OnPath(APPEND, Field(p)) for p in reading.appends]
+    wants += [OnPath(DELETE, Field(p), recursive) for p, recursive in reading.deletes]
+    wants += [OnPath(READ, Field(p), recursive) for p, recursive in reading.lists]
+    wants += [Inline("sh", text) for text in reading.runs]
+    wants += [Run(tuple(Field(a) for a in argv)) for argv in reading.argv]
+    if reading.unseen_reads:
+        wants.append(OnPath(READ, Unresolved(f"{name} reads a file whose name we cannot see")))
+    if reading.unseen_writes:
+        wants.append(OnPath(WRITE, Unresolved(f"{name} writes a file whose name we cannot see")))
+    return wants
+
+
+_AWK_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _awk(name: str, args: tuple[Arg, ...]) -> list[Want]:
+    """POSIX awk and the options gawk and mawk share with it: `-F SEP` and `-v NAME=VALUE`. The
+    program is read by `programs.read_awk`; `-f FILE` and anything it does not model is R3.
+    Operands after the program are input files, or `NAME=VALUE` assignments, or `-` for stdin."""
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if isinstance(arg, Unresolved):
+            return _interpret(f"{name} was given an argument we cannot see")
+        text = arg.text
+        if text == "--":
+            i += 1
+            break
+        if not text.startswith("-") or text == "-":
+            break
+        letter = text[1]
+        if letter in "Fv":
+            if len(text) == 2:
+                i += 1
+                if i >= len(args) or isinstance(args[i], Unresolved):
+                    return _interpret(f"{name} -{letter} has a value we cannot see")
+            i += 1
+            continue
+        if letter == "f":
+            return _interpret(f"{name} reads its program from a file")
+        return unknown(name, f"{name} option {text} is not modelled")
+    if i >= len(args):
+        return unknown(name, f"{name} has no program")
+    program = args[i]
+    if isinstance(program, Unresolved) or program.is_pattern:
+        return _interpret(f"{name} program is not known")
+    try:
+        reading = read_awk(program.text)
+    except Refused as exc:
+        return _interpret(str(exc))
+    wants: list[Want] = []
+    for operand in args[i + 1 :]:
+        if isinstance(operand, Field) and (operand.text == "-" or _AWK_ASSIGNMENT.match(operand.text)):
+            continue
+        wants.append(OnPath(READ, operand))
+    return wants + reading_wants(name, reading)
+
+
+for _name in ("awk", "gawk", "mawk", "nawk"):
+    TABLE[_name] = _awk
 
 
 _SED_FLAGS = {"n": "n", "r": "E", "E": "E", "s": "s", "u": "u", "z": "z", "b": "b"}
