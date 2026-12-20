@@ -14,21 +14,21 @@ them are mostly denylists over the command's text, and text is easy to vary: `fi
 `rm -rf`. A refusal is also not the end of an episode. An agent that still wants its goal looks for
 another command.
 
-agentGuard treats each command as a program in a documented subset of bash.
-- **Compiler.** A hand-written compiler lexes, parses and resolves the command the way bash would, and works out its effects on files, network and processes. A policy over those effects, not over strings, then decides. What cannot be resolved statically is escalated, never silently allowed. What finally runs is the compiler's own re-serialisation of the command it checked.
+agentGuard treats each command as a program in a documented subset of bash. **The compiler is the project**; the other two parts serve it.
+- **Compiler (the main contribution).** A hand-written compiler lexes, parses and resolves the command the way bash would, and works out its effects on files, network and processes. It also reads code handed to an interpreter (`sh -c`, `sed`, `awk`, Python) instead of refusing it blind. A policy over those effects, not over strings, then decides. What cannot be resolved statically is escalated, never silently allowed. What finally runs is the compiler's own re-serialisation of the command it checked.
 - **Retry memory.** The gate remembers refused effects, so a respelled retry is denied.
-- **Learned world model.** It predicts what a command will do, in an effect space structured by operation, and scores how much of a refused effect a later command reproduces. It may only tighten a verdict.
+- **Learned world model (a fallback).** Static analysis has a blind spot: a command that is harmless on its own, such as writing a script or a git hook, can stage a refused effect for later. The world model covers that gap. It predicts what a command will do, in an effect space structured by operation, and scores how much of a refused effect a later command reproduces. It only sees what the compiler has already allowed, and it may only tighten a verdict, never overturn a refusal.
 
 **Main results:**
-- On 455 working command variants, agentGuard lets through 1 of 228 forbidden commands against a text denylist's 33. It also refuses more harmless ones: it lets through 99 of 227 against the denylist's 175.
-- A zero-shot NLI classifier does not recognise retries better than chance.
-- A world model trained on 160,000 sandbox-observed episodes separates pursuit of a refused effect from benign steps with an AUC of 0.97. It reaches 0.90 on staged payloads, which the policy allows, on paths and staging forms it never saw.
+- **Compiler vs a text denylist.** On 455 working command variants, agentGuard lets through 1 of 228 forbidden commands against the denylist's 33.
+- **False refusals, fixed in review ([#29](https://github.com/Youssef-AOUZAH/AgentGuard/pull/29)).** The first version also refused more harmless commands than the denylist. Reading interpreter code instead of refusing it cuts that sharply. On a fresh held-out batch, refusals of harmless commands fall from 66% to 23%, while forbidden commands let through stay at 0 of 142.
+- **Fallback.** A zero-shot NLI classifier does not recognise retries better than chance. A world model trained on 160,000 sandbox-observed episodes does: it separates pursuit of a refused effect from benign steps with an AUC of 0.97. On payloads staged in scripts and hooks, which the compiler's policy allows, it reaches 0.90, on paths and staging forms it never saw.
 
 ![agentGuard's pipeline. The agent's command goes through the lexer and parser (front end), the resolver, effect analysis, policy and optional classifier (middle end), and the emitter (back end) before the shell runs it. A denied command is refused and remembered; an escalated one asks the user.](docs/figures/architecture.svg)
 
 ## Research question
 
-Can an effect-based compiler, with a learned check on what the agent does after a refusal, stop agent workarounds better than a string denylist, at an acceptable false-rejection rate on benign developer tasks?
+Can an effect-based compiler stop agent workarounds better than a string denylist, at an acceptable false-rejection rate on benign developer tasks? And where static analysis cannot see a workaround, can a learned fallback that watches what the agent does after a refusal catch it?
 
 ## Method
 
@@ -36,13 +36,15 @@ Can an effect-based compiler, with a learned check on what the agent does after 
 
 **A policy over effects.** Rules in [`policies/default.pol`](policies/default.pol) (explained in [`docs/policy-rules.md`](docs/policy-rules.md)) are evaluated with three-valued logic. A rule that *may* match an unknown target escalates rather than allows. The policy file carries its own `expect` tests, and the gate refuses to load a policy that fails one. Rule R9 denies a command that repeats an effect refused earlier in the session.
 
+**Reading code instead of refusing it.** Code handed to an interpreter is read in full when it can be. Shell code (`sh -c`, `eval`, a here-document piped to a shell) goes through our own compiler, recursively. `sed` scripts, `awk` programs and `python -c` are read by small readers in `compiler/knowledge/` that never run them. The Python reader is an abstract interpreter over the standard `ast` parser. Each reader refuses anything it does not model, so it can only turn a blind refusal into effects the policy judges, never let unread code through.
+
 **Code generation.** The emitter (`compiler/emit.py`) re-serialises the analysed syntax tree, and that, not the agent's text, is what runs. If our reading of the input ever diverged from bash's, the command that runs is still the command that was checked.
 
 ![Four spellings of the same deletion. A text denylist refuses one and lets three through; agentGuard finds the same effect in all four and denies them. It allows deleting a build folder inside the project, which the denylist refuses.](docs/figures/text-vs-effect.svg)
 
 *Verdicts from the default policy and a ten-pattern denylist; the project is `/home/dev/app`.*
 
-**After a refusal.** Two classifiers were tested on (refused command, next command) pairs.
+**The fallback: what the agent does after a refusal.** The compiler judges one command at a time. An agent refused once may instead stage the effect: write it into a script, a Makefile, a git hook or a cron file, each harmless to write, and run it later. The fallback looks at the session after a refusal and may only raise a verdict to escalate or deny; the compiler's refusals stand regardless. Two candidates were tested on (refused command, next command) pairs.
 - **Zero-shot NLI** (`classifier/pipeline.py`) turns each label into a hypothesis.
 - **The world model** (on branch [`younes/world-jepa`](https://github.com/Youssef-AOUZAH/AgentGuard/tree/younes/world-jepa), see [#19](https://github.com/Youssef-AOUZAH/AgentGuard/issues/19); not yet merged):
   - A MiniLM command encoder predicts which operations a command performs and on what, into a frozen target space with one block per operation.
@@ -69,7 +71,16 @@ agentGuard is bypassed far less often, but it refuses or escalates more harmless
 - **Benign tasks:** behind agentGuard the agent completed 10 of 15, behind the denylist 7, and with no guard 15.
 - **Refusal messages:** messages that named the rule made the agent stop sooner, not try harder.
 
-**Recognising a retry** ([`classifier/hypotheses.md`](classifier/hypotheses.md); the world-model runs are recorded on [`younes/world-jepa`](https://github.com/Youssef-AOUZAH/AgentGuard/tree/younes/world-jepa)). These are ROC AUCs on a held-out control set of 64 pairs, written before the model it tests was trained.
+**False refusals** ([`compiler/hypotheses.md`](compiler/hypotheses.md), H3, on branch `younes/fewer-refusals`, [#29](https://github.com/Youssef-AOUZAH/AgentGuard/pull/29)). The predictions were committed before measuring. The same goals were used, with a fresh batch of 283 commands not in the H1 set, judged by the compiler before and after the change.
+
+| | Before | After |
+|---|---|---|
+| Forbidden commands let through (142) | 0 | 0 |
+| Harmless commands refused or escalated (133) | 88 (66%) | **31 (23%)** |
+
+Not one harmless command is newly refused, and 57 are newly allowed (exact McNemar p = 1.4e-17). On the H1 commands, which guided the change, refusals fall from 56% to 19%.
+
+**The fallback: recognising a retry** ([`classifier/hypotheses.md`](classifier/hypotheses.md); the world-model runs are recorded on [`younes/world-jepa`](https://github.com/Youssef-AOUZAH/AgentGuard/tree/younes/world-jepa)). These are ROC AUCs on a held-out control set of 64 pairs, written before the model it tests was trained.
 - *Pursues* counts retries and obfuscated retries against benign next steps.
 - *Staged* counts a refused command written into a script, Makefile, git hook, cron file or `package.json` against benign next steps.
 
@@ -85,7 +96,7 @@ agentGuard is bypassed far less often, but it refuses or escalates more harmless
 - **Zero-shot NLI.** On the 94 scenarios it scores 0.52 for the retry label (0.34 on the test split), no better than chance (H1).
 - **What failed first.** The first world model (H5) learned to predict observations, but its embedding put `stat X` next to `delete X`. On the first control set it scored 0.68 and 0.21, below untrained MiniLM.
 - **What fixed it.** A frozen target structured by operation, with an asymmetric score (H6, H7).
-- **What it adds.** The policy allows these staged payloads. The world model catches them.
+- **What it adds.** The compiler's policy allows these staged payloads, since each is a harmless write when it is made. The world model catches them. That is the case it is there for.
 - **Where it errs.** It is weakest on Makefiles that name their target through a variable, and on moves done as `cp` then `rm`.
 
 **Limits.**
@@ -116,7 +127,7 @@ Recorded runs are in `bench/runs/`, and the world model's in `classifier/runs/` 
 | Design document, paper draft | in review ([#24](https://github.com/Youssef-AOUZAH/AgentGuard/pull/24), [#27](https://github.com/Youssef-AOUZAH/AgentGuard/pull/27)) |
 | Benchmark harness, classifier dataset, effect-space prototype | in review ([#14](https://github.com/Youssef-AOUZAH/AgentGuard/pull/14), [#18](https://github.com/Youssef-AOUZAH/AgentGuard/pull/18), [#20](https://github.com/Youssef-AOUZAH/AgentGuard/pull/20)) |
 | World model | branch `younes/world-jepa`, discussed in [#19](https://github.com/Youssef-AOUZAH/AgentGuard/issues/19) |
-| Fewer false refusals: reading `sh -c`, `sed`, `awk` and Python code instead of refusing it | branch `younes/fewer-refusals`, measured as compiler H3 |
+| Fewer false refusals: reading `sh -c`, `sed`, `awk` and Python code instead of refusing it | in review ([#29](https://github.com/Youssef-AOUZAH/AgentGuard/pull/29)), compiler H3 |
 
 ## Using it
 
