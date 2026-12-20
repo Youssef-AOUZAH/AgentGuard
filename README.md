@@ -50,6 +50,9 @@ python -m venv .venv
 
 This installs one command, `agentguard` (the same as `python -m gate`), with four modes.
 
+Use it on a project **outside** the clone. A workspace that contains agentGuard's own files is refused
+with an error, because rule R8 could not protect the policy there.
+
 **`agentguard check COMMAND`** decides one command and says why, without running anything. The exit
 status is 0 for allow, 3 for escalate, 4 for deny and 2 for a setup error.
 
