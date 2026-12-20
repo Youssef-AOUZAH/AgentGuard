@@ -2,13 +2,13 @@
 small part of Python.
 
 Each reader takes the program's text and returns a `Reading`: the files it names to read and to
-write, and whether it can run a command. Anything it does not understand makes the whole reading
-`None`, and the caller then treats the program as code we cannot see (R3), exactly as before. So
+write, and the commands it runs. Anything it does not understand raises `Refused`, and the caller
+then treats the program as code we cannot see (R3), exactly as before. So
 a reader can only turn an R3 refusal into effects the policy judges, and only for a program it
 read completely. It never guesses: a construct is either modelled or refused.
 
 Nothing here executes anything. The sed and awk readers are hand-written scanners; the Python
-reader uses `ast.parse`, which only parses.
+reader, in `python_code.py`, uses `ast.parse`, which only parses.
 """
 
 from __future__ import annotations
@@ -30,10 +30,30 @@ class Reading:
     makes: list[str] = field(default_factory=list)  # directories created
     lists: list[tuple[str, bool]] = field(default_factory=list)  # (directory, recursive)
     runs: list[str] = field(default_factory=list)
-    argv: list[tuple[str, ...]] = field(default_factory=list)
+    argv: list[tuple[str | Matches | Unseen, ...]] = field(default_factory=list)
+    # (kind, directory): an effect on some path at or under the directory. kind is one of
+    # "read", "write", "append", "delete".
+    trees: list[tuple[str, str]] = field(default_factory=list)
+    # (kind, pattern, recursive): an effect on the paths a glob pattern matches.
+    patterns: list[tuple[str, str, bool]] = field(default_factory=list)
     unseen_reads: int = 0
     unseen_writes: int = 0
+    unseen_deletes: int = 0
     reads_stdin: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Matches:
+    """An argument that is one of the paths a glob pattern matches (Python's `glob.glob`)."""
+
+    pattern: str
+
+
+@dataclass(frozen=True, slots=True)
+class Unseen:
+    """An argument whose value we do not know."""
+
+    why: str
 
 
 class Refused(Exception):

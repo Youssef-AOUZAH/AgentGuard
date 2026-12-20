@@ -41,7 +41,7 @@ from compiler.knowledge.base import (
     parse,
     unknown,
 )
-from compiler.knowledge.programs import Reading, Refused, read_awk, read_sed
+from compiler.knowledge.programs import Matches, Reading, Refused, Unseen, read_awk, read_sed
 
 # ---- the session
 
@@ -206,26 +206,46 @@ def _script_file(name: str, arg: Field) -> list[Want]:
     return [OnPath(READ, arg)]
 
 
-def _scripting(inline: str, module: str | None = None) -> Callable[[str, tuple[Arg, ...]], list[Want]]:
+def _scripting(
+    inline: str, module: str | None = None, language: str | None = None
+) -> Callable[[str, tuple[Arg, ...]], list[Want]]:
+    """An interpreter. With `language` set (python), code given inline or on its input is read
+    by the effect analysis (`Inline`, `FromInput`); for the others it is R3."""
+
     def handler(name: str, args: tuple[Arg, ...]) -> list[Want]:
         for index, arg in enumerate(args):
             if isinstance(arg, Unresolved):
                 return _interpret(f"{name} was given an argument we cannot see")
             text = arg.text
-            if text in inline.split() or any(text.startswith(f) and len(f) == 2 for f in inline.split()):
-                return _interpret(f"{name} {text} runs inline code")
+            flag = next((f for f in inline.split() if text == f or text.startswith(f) and len(f) == 2), None)
+            if flag is not None:
+                if language is None:
+                    return _interpret(f"{name} {text} runs inline code")
+                code = text[len(flag) :] if text != flag else None
+                if code is None:
+                    if index + 1 >= len(args):
+                        return unknown(name, f"{name} {flag} needs code")
+                    after = args[index + 1]
+                    if isinstance(after, Unresolved) or after.is_pattern:
+                        return _interpret(f"{name} {flag} runs code we cannot see")
+                    code = after.text
+                return [Inline(language, code)]
             if module and text.startswith(module):
                 return _module(name, text[len(module) :], args[index + 1 :])
             if text == "-":
-                return _interpret(f"{name} - reads code from its input")
+                return _from_input(name, language, f"{name} - reads code from its input")
             if text.startswith("-"):
-                if text in ("-u", "-B", "-O", "-OO", "-q", "-E", "-s", "-I", "--version", "-V"):
+                if text in ("-u", "-B", "-O", "-OO", "-q", "-E", "-s", "-I", "-P", "--version", "-V"):
                     continue
                 return unknown(name, f"{name} option {text} is not modelled")
             return _script_file(name, arg)
-        return _interpret(f"{name} with no script reads code from its input")
+        return _from_input(name, language, f"{name} with no script reads code from its input")
 
     return handler
+
+
+def _from_input(name: str, language: str | None, why: str) -> list[Want]:
+    return [FromInput(language, why)] if language else _interpret(why)
 
 
 def _module(name: str, glued: str, rest: tuple[Arg, ...]) -> list[Want]:
@@ -328,7 +348,7 @@ PYTHON_MODULES = {"pytest": TABLE["pytest"], "unittest": _unittest, "json.tool":
 
 
 for _name in ("python", "python3"):
-    TABLE[_name] = _scripting("-c", module="-m")
+    TABLE[_name] = _scripting("-c", module="-m", language="python")
 TABLE["node"] = _scripting("-e -p --eval --print")
 TABLE["perl"] = _scripting("-e -E")
 TABLE["ruby"] = _scripting("-e")
@@ -336,21 +356,42 @@ for _name in ("source", "."):
     TABLE[_name] = lambda name, args: _interpret(f"{name} runs code we do not parse")
 
 
+_READING_KINDS = {"read": READ, "write": WRITE, "append": APPEND, "delete": DELETE}
+
+
 def reading_wants(name: str, reading: Reading) -> list[Want]:
     """What a program read by `programs` does, as wants. Shell commands it runs are read as `sh`
-    code; a file operation whose path we cannot see is a read or write of an unseen path."""
+    code; a file operation whose path we cannot see is that operation on an unseen path."""
     wants: list[Want] = [OnPath(READ, Field(p)) for p in reading.reads]
     wants += [OnPath(WRITE, Field(p)) for p in reading.writes + reading.makes]
     wants += [OnPath(APPEND, Field(p)) for p in reading.appends]
     wants += [OnPath(DELETE, Field(p), recursive) for p, recursive in reading.deletes]
     wants += [OnPath(READ, Field(p), recursive) for p, recursive in reading.lists]
+    wants += [OnPath(_READING_KINDS[k], Field(d), True) for k, d in reading.trees]
+    wants += [OnPath(_READING_KINDS[k], _matches(p), r) for k, p, r in reading.patterns]
     wants += [Inline("sh", text) for text in reading.runs]
-    wants += [Run(tuple(Field(a) for a in argv)) for argv in reading.argv]
-    if reading.unseen_reads:
-        wants.append(OnPath(READ, Unresolved(f"{name} reads a file whose name we cannot see")))
-    if reading.unseen_writes:
-        wants.append(OnPath(WRITE, Unresolved(f"{name} writes a file whose name we cannot see")))
+    wants += [Run(tuple(_argument(a) for a in argv)) for argv in reading.argv]
+    for count, kind, verb in (
+        (reading.unseen_reads, READ, "reads"),
+        (reading.unseen_writes, WRITE, "writes"),
+        (reading.unseen_deletes, DELETE, "deletes"),
+    ):
+        if count:
+            wants.append(OnPath(kind, Unresolved(f"{name} {verb} a file whose name we cannot see"), True))
     return wants
+
+
+def _matches(pattern: str) -> Field:
+    starts = [i for i in (pattern.find(c) for c in "*?[") if i >= 0]
+    return Field(pattern, min(starts) if starts else None)
+
+
+def _argument(arg: str | Matches | Unseen) -> Arg:
+    if isinstance(arg, Matches):
+        return _matches(arg.pattern)
+    if isinstance(arg, Unseen):
+        return Unresolved(arg.why)
+    return Field(arg)
 
 
 _AWK_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")

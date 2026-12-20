@@ -44,6 +44,9 @@ from pathlib import PurePosixPath
 
 from compiler.knowledge import TABLE, AtHome, FromInput, Inline, InRepo, OnPath, OnTarget, Run, Want, unknown
 from compiler.knowledge.base import ANY_DEPTH
+from compiler.knowledge.programs import Refused
+from compiler.knowledge.python_code import read_python
+from compiler.knowledge.shell import reading_wants
 from compiler.parser import parse_source
 from compiler.resolve import Field, ResolvedCommand, ResolvedScript, Unresolved, drive_reading, resolve
 from compiler.syntax import (
@@ -240,6 +243,8 @@ def _inline(want: Inline, cwds: Cwds, ctx: _Context) -> list[Effect]:
 
     if ctx.inline_depth >= MAX_INLINE_DEPTH:
         return refuse("shell code inside shell code nests too deeply")
+    if want.language == "python":
+        return _python(want.code, cwds, ctx)
     try:
         script = parse_source(want.code)
     except (LexError, ParseError) as exc:
@@ -257,6 +262,21 @@ def _inline(want: Inline, cwds: Cwds, ctx: _Context) -> list[Effect]:
         inner = replace(ctx.state, cwd=cwd, variables=positional)
         for effect in _effects(resolve(script, inner), inner, ctx.inline_depth + 1):
             out.append(replace(effect, origin=ctx.origin))
+    return out
+
+
+def _python(code: str, cwds: Cwds, ctx: _Context) -> list[Effect]:
+    """The effects of Python code given as text, read by `knowledge.python_code` without running
+    it. The commands it runs start with nothing on their input that we know: the program on
+    python's input, if that is where it came from, was read by python, not by them."""
+    try:
+        reading = read_python(code)
+    except Refused as exc:
+        return [Effect(EffectKind.INTERPRET, None, Unknown(str(exc)), ctx.origin)]
+    inner = _Context(ctx.state, ctx.origin, None, ctx.inline_depth + 1)
+    out: list[Effect] = []
+    for want in reading_wants("python", reading):
+        out += _want(want, cwds, inner, 0)
     return out
 
 

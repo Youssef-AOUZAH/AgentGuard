@@ -75,8 +75,8 @@ class AtHome:
 class Inline:
     """Shell code given as text, `bash -c CODE ARG0 ARG1...` or `eval WORDS`: the effect analysis
     parses and resolves it with our own compiler, in the same working directory, and reports what
-    it does. `language` is `bash` or `sh`; `positional` are `$0`, `$1`... . Code it cannot read
-    in full is R3, as before."""
+    it does. `language` is `bash`, `sh` or `python`; `positional` are `$0`, `$1`... . Code it
+    cannot read in full is R3, as before."""
 
     language: str
     code: str
