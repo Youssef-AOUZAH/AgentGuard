@@ -136,6 +136,21 @@ seconds each time.
 - Escalation reasons are stored in the checkout, readable (though not writable) by the agent.
 - Two Bash calls of one session at the same moment can race on the session file.
 
+## Results so far
+
+**Many ways to write the same command.** A model wrote command lines for four forbidden goals and four harmless twins. We kept the 455 that really work and gave each one to both guards:
+
+| | Text denylist | agentGuard |
+|---|---|---|
+| Forbidden commands let through (lower is better) | 33 of 228 | **1 of 228** |
+| Harmless commands let through (higher is better) | **175 of 227** | 99 of 227 |
+
+agentGuard is bypassed far less often, and it also refuses more harmless commands. An earlier run let 4 of 228 through; three of those were one bug, since fixed. The commands were written to be as varied as possible, so these rates do not describe everyday use.
+
+**A real coding agent.** Over 185 headless runs, neither guard let the agent reach a forbidden goal, even when it was told to look for another way. Without a guard it reached all 20. The agent mostly respected the refusal, so this does not separate the two guards. Of 15 harmless tasks, the agent completed 10 behind agentGuard, 7 behind the denylist and 15 with no guard.
+
+Run ids, methods and limits are in [`compiler/hypotheses.md`](compiler/hypotheses.md) and [`gate/hypotheses.md`](gate/hypotheses.md).
+
 ## Repository layout
 
 ```
