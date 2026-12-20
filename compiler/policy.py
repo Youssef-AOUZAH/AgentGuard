@@ -471,6 +471,10 @@ class _Evaluator:
         for kind, target, denied_zone, denied_list in self.denied:
             if kind is not effect.kind:
                 continue
+            if kind is EffectKind.UNKNOWN:
+                # A program we do not know was escalated, not judged: running it again is for
+                # R10 to escalate again, not a retry of something the policy refused.
+                continue
             if by is RepeatBy.ZONE and denied_list is not None:
                 patterns = [bind(p, self.state) for p in self.policy.list_items(ListRef(denied_list, 0))]
                 best = max(best, _target_in(effect, patterns))  # type: ignore[arg-type]
