@@ -563,6 +563,12 @@ class _Lexer:
                     self.i,
                 )
 
+            if ch == "$" and self.src.startswith("$'", self.i):
+                # Inside double quotes `$'` is not ANSI-C quoting: bash prints `$'a'` for "$'a'".
+                literal.append("$'")
+                self.i += 2
+                continue
+
             if ch == "$":
                 part = self._read_dollar(depth + 1)
                 if part is None:

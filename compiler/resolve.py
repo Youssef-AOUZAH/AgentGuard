@@ -87,7 +87,11 @@ DEFAULT_IFS = " \t\n"
 GLOB_CHARS = frozenset("*?[")
 _IFS_WHITESPACE = frozenset(" \t\n")
 
-_SIMPLE_PARAM = re.compile(r"\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})")
+# `$name`, `${name}`, and the positional `$1` and `${10}`. Positional parameters are tracked only
+# inside code we read from `bash -c CODE ARG0 ARG1...`, where the arguments are known.
+_SIMPLE_PARAM = re.compile(
+    r"\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\}|([0-9])|\{([0-9]+)\})"
+)
 _ASSIGNING_PARAM = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):?=")
 _NAME_ARG = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?(?:\+?=.*)?", re.S)
 _BRACE_PLAIN = re.compile(r"\{[^{}$`'\"\\~*?\[\]]*\}")
@@ -183,6 +187,7 @@ class ResolvedCommand:
     redirects: tuple[ResolvedRedirect, ...]
     depth: int = 0
     background: bool = False
+    upstream: ResolvedCommand | None = None  # the command piped into this one, if a simple one
 
     @property
     def argv(self) -> tuple[Field, ...] | Unresolved:
@@ -351,8 +356,15 @@ class _Resolver:
             outcome = self.command(node.commands[0], env, depth, background)
         else:
             # Every command of a multi-command pipeline runs in its own child shell.
+            upstream: ResolvedCommand | None = None
             for command in node.commands:
                 self.command(command, env, depth, background)
+                if isinstance(command, SimpleCommand) and self.out and self.out[-1].node is command:
+                    if upstream is not None:
+                        self.out[-1] = replace(self.out[-1], upstream=upstream)
+                    upstream = self.out[-1]
+                else:
+                    upstream = None
             outcome = _Outcome.same(env)
         return _Outcome(outcome.fail, outcome.ok) if node.negated else outcome
 
@@ -858,7 +870,7 @@ def _parameter(part: WordPart, env: _Env) -> str | Unresolved:
     match = _SIMPLE_PARAM.fullmatch(part.raw)
     if match is None:
         return Unresolved(part.reason or f"{part.raw} is not interpreted")
-    name = match.group(1) or match.group(2)
+    name = next(g for g in match.groups() if g is not None)
     value = env.variables.get(name)
     if value is None:
         return Unresolved(f"${name} is not tracked")

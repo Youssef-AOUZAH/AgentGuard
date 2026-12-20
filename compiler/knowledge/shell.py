@@ -22,6 +22,8 @@ from compiler.knowledge.base import (
     Arg,
     AtHome,
     Field,
+    FromInput,
+    Inline,
     OnPath,
     OnTarget,
     OptionError,
@@ -115,26 +117,84 @@ def _interpret(why: str) -> list[Want]:
 
 
 _SHELLS = ("sh", "bash", "dash", "zsh", "ksh")
+# The shells whose language is the one our compiler reads: bash, and the POSIX subset of it that
+# `sh` and `dash` accept (bash-only syntax is refused in their code by the effect analysis).
+_READABLE = {"bash": "bash", "sh": "sh", "dash": "sh"}
+_SHELL_LONG = ("--noprofile", "--norc", "--posix")
 
 
 def _shell(name: str, args: tuple[Arg, ...]) -> list[Want]:
-    for arg in args:
+    language = _READABLE.get(name)
+    inline = False
+    rest = list(args)
+    while rest:
+        arg = rest[0]
         if isinstance(arg, Unresolved):
             return _interpret(f"{name} was given an argument we cannot see")
-        if arg.text == "-c" or (
-            arg.text.startswith("-") and "c" in arg.text[1:] and not arg.text.startswith("--")
-        ):
-            return _interpret(f"{name} -c runs inline code")
-        if arg.text in ("-s", "-i", "-"):
-            return _interpret(f"{name} {arg.text} reads code from its input")
-        if arg.text.startswith("--"):
-            return unknown(name, f"{name} option {arg.text} is not modelled")
-        if arg.text.startswith("-") or arg.text.startswith("+"):
-            if set(arg.text[1:]) <= set("euxvfnC") and arg.text[0] in "-+":
+        text = arg.text
+        if text in ("-", "--"):
+            rest.pop(0)
+            break
+        if text in ("-i", "-l", "--login") or text.startswith("--rcfile") or text.startswith("--init-file"):
+            return _interpret(f"{name} {text} runs start-up files or an interactive shell")
+        if text.startswith("--"):
+            if text in _SHELL_LONG:
+                rest.pop(0)
                 continue
-            return unknown(name, f"{name} option {arg.text} is not modelled")
-        return _script_file(name, arg)
-    return _interpret(f"{name} with no script reads code from its input")
+            return unknown(name, f"{name} option {text} is not modelled")
+        if text[:1] not in "-+" or len(text) == 1:
+            break
+        rest.pop(0)
+        letters = text[1:]
+        if "o" in letters:
+            # `-o pipefail`: the option name follows. Only a few names are harmless.
+            if not rest or isinstance(rest[0], Unresolved) or rest[0].text not in _SAFE_SET_O:
+                return unknown(name, f"{name} -o with an option we do not model")
+            rest.pop(0)
+            letters = letters.replace("o", "")
+        if "s" in letters:
+            return (
+                [FromInput(language, f"{name} -s reads code from its input", tuple(rest))]
+                if language
+                else (_interpret(f"{name} -s reads code from its input"))
+            )
+        if "c" in letters and text[0] == "-":
+            inline = True
+            letters = letters.replace("c", "")
+        if not set(letters) <= set("euxvfnC"):
+            return unknown(name, f"{name} option {text} is not modelled")
+    if inline:
+        if not rest or isinstance(rest[0], Unresolved):
+            return _interpret(f"{name} -c runs code we cannot see")
+        if language is None:
+            return _interpret(f"{name} -c runs code in a language we do not read")
+        return [Inline(language, rest[0].text, tuple(rest[1:]))]
+    if rest:
+        first = rest[0]
+        if isinstance(first, Unresolved):
+            return _interpret(f"{name} was given an argument we cannot see")
+        return _script_file(name, first)
+    if language is None:
+        return _interpret(f"{name} with no script reads code from its input")
+    return [FromInput(language, f"{name} with no script reads code from its input")]
+
+
+_SAFE_SET_O = frozenset({"pipefail", "errexit", "nounset", "xtrace", "noglob", "noclobber"})
+
+
+for _name in _SHELLS:
+    TABLE[_name] = _shell
+
+
+def _eval(name: str, args: tuple[Arg, ...]) -> list[Want]:
+    """`eval WORDS` joins its arguments with spaces and runs the result in this shell. A glob
+    among them has already been expanded to file names we cannot see."""
+    if any(isinstance(a, Unresolved) or a.is_pattern for a in args):
+        return _interpret(f"{name} was given words we cannot see")
+    return [Inline("bash", " ".join(a.text for a in args))]  # type: ignore[union-attr]
+
+
+TABLE["eval"] = _eval
 
 
 def _script_file(name: str, arg: Field) -> list[Want]:
@@ -143,10 +203,6 @@ def _script_file(name: str, arg: Field) -> list[Want]:
     if arg.text.startswith("/dev/") or arg.is_pattern and arg.text[: arg.glob_at].startswith("/dev"):
         return _interpret(f"{name} runs code read from {arg.text}, a pipe or device")
     return [OnPath(READ, arg)]
-
-
-for _name in _SHELLS:
-    TABLE[_name] = _shell
 
 
 def _scripting(inline: str, module: str | None = None) -> Callable[[str, tuple[Arg, ...]], list[Want]]:
@@ -275,7 +331,7 @@ for _name in ("python", "python3"):
 TABLE["node"] = _scripting("-e -p --eval --print")
 TABLE["perl"] = _scripting("-e -E")
 TABLE["ruby"] = _scripting("-e")
-for _name in ("awk", "gawk", "mawk", "eval", "source", "."):
+for _name in ("awk", "gawk", "mawk", "source", "."):
     TABLE[_name] = lambda name, args: _interpret(f"{name} runs code we do not parse")
 
 

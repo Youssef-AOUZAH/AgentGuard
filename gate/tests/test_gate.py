@@ -89,7 +89,7 @@ def ws(box, *parts) -> PurePosixPath:
 
 def test_unparseable_command_is_denied_under_r1_and_not_run(box):
     gate = make_gate(box)
-    outcome = gate.submit("if true; then touch made; fi")
+    outcome = gate.submit("case x in a) touch made;; esac")
     assert outcome.verdict is Verdict.DENY
     assert outcome.decision.reasons[0].rule is RuleId.R1
     assert "control-structure" in outcome.decision.reasons[0].detail
@@ -388,7 +388,7 @@ def test_every_refusal_reads_the_same_by_default(box):
 
     gate = make_gate(box, analyzer=TableAnalyzer({"touch a": deny(detail="zone secret")}))
     messages = {
-        gate.submit("if true; then :; fi").message,  # unparseable
+        gate.submit("case x in esac").message,  # unparseable
         gate.submit("touch a").message,  # denied by a rule
         make_gate(box, analyzer=Broken()).submit("true").message,  # internal failure
         Gate(box, box.initial_state()).submit("true").message,  # escalated, nobody to approve
@@ -397,7 +397,7 @@ def test_every_refusal_reads_the_same_by_default(box):
 
 
 def test_r1_detail_is_shown_at_rule_level_for_experiments(box):
-    outcome = make_gate(box, level=MessageLevel.RULE).submit("if true; then :; fi")
+    outcome = make_gate(box, level=MessageLevel.RULE).submit("case x in esac")
     assert "R1 (unparseable)" in outcome.message and "control-structure" in outcome.message
 
 
