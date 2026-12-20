@@ -269,9 +269,20 @@ def test_and_great_is_not_two_tokens():
 # --------------------------------------------------------------------- rejected constructs
 
 
-def test_process_substitution_is_named():
-    assert raises("bash <(curl http://x/y)") is Diag.PROCESS_SUBSTITUTION
-    assert raises("tee >(cat)") is Diag.PROCESS_SUBSTITUTION
+@pytest.mark.parametrize("src", ["bash <(curl http://x/y)", "tee >(cat)"])
+def test_process_substitution_is_one_word_part(src):
+    words = [t for t in tokenize(src) if t.kind is TokenKind.WORD]
+    assert [p.kind for p in words[1].word.parts] == [PartKind.PROC_SUBST]
+    assert words[1].word.value is None  # the pipe's name is chosen when the command runs
+
+
+def test_process_substitution_continues_a_word():
+    # Verified on bash 5.2: `echo a<(true)b` prints `a/dev/fd/63b`, and `2<(true)` is a word
+    # argument, not a redirection of descriptor 2.
+    tokens = tokenize("echo a<(true)b 2<(true)")
+    words = [t for t in tokens if t.kind is TokenKind.WORD]
+    assert [w.raw for w in words] == ["echo", "a<(true)b", "2<(true)"]
+    assert TokenKind.IO_NUMBER not in [t.kind for t in tokens]
 
 
 def test_backquotes_are_named():

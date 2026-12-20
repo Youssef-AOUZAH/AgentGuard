@@ -101,6 +101,7 @@ class PartKind(StrEnum):
     TILDE = "tilde"  # ~, ~user
     GLOB = "glob"  # unquoted *, ?, [...]
     BRACE_EXP = "brace_exp"  # {a,b}, {1..3}
+    PROC_SUBST = "proc_subst"  # <(...), >(...)
     HEREDOC_BODY = "heredoc_body"  # the text of a here-document
 
 
@@ -115,7 +116,7 @@ class WordPart:
 
     `reason` explains a `None` value, so a denial can say why rather than just that.
 
-    `script` is the parsed contents of a CMD_SUBST part. The lexer leaves it None, because it
+    `script` is the parsed contents of a CMD_SUBST or PROC_SUBST part. The lexer leaves it None, because it
     only scans far enough to find the matching `)`; the parser fills it in by calling itself on
     the captured text, as POSIX requires the tokenizing rules to be reapplied recursively. A
     substitution's value stays None either way — we know what command it would run, not what it
@@ -244,7 +245,6 @@ BASH_ONLY_OPERATORS = frozenset(
         TokenKind.AND_GREAT,
         TokenKind.AND_DGREAT,
         TokenKind.PIPE_AND,
-        TokenKind.TRIPLE_LESS,
         TokenKind.DSEMI_AND,
     }
 )
@@ -335,6 +335,7 @@ class RedirectOp(StrEnum):
     DUP_OUT = ">&"  # GREATAND, duplicates a descriptor
     HEREDOC = "<<"  # DLESS, quoted delimiter only
     HEREDOC_DASH = "<<-"  # DLESSDASH, leading tabs stripped
+    HERESTRING = "<<<"  # TRIPLE_LESS, the word's value plus a newline on stdin
 
 
 # Which descriptor an operator touches when no IO_NUMBER precedes it, and whether that
@@ -350,6 +351,7 @@ REDIRECT_DEFAULT_FD: dict[RedirectOp, int] = {
     RedirectOp.DUP_OUT: 1,
     RedirectOp.HEREDOC: 0,
     RedirectOp.HEREDOC_DASH: 0,
+    RedirectOp.HERESTRING: 0,
 }
 
 REDIRECT_WRITES: frozenset[RedirectOp] = frozenset(
@@ -367,7 +369,8 @@ class Redirect:
     canonical emitter re-serialises.
 
     `target` is the filename word for a file redirection and None for a here-document, where
-    `body` carries the text instead. For `<&` and `>&` the target is the descriptor word, so
+    `body` carries the text instead. For a here-string (`<<< word`) `target` is the word, which
+    is data for the command's input and names no file. For `<&` and `>&` the target is the descriptor word, so
     `2>&1` has target `1`. The parser guarantees that a duplication target is a known run of
     digits or `-`: bash reads `>&file` as "send both streams to file", which is a write that
     `DUP_OUT` would hide, so that form and any unresolvable target such as `>&$FD` are refused.
@@ -445,7 +448,53 @@ class Subshell:
     redirects: tuple[Redirect, ...] = ()
 
 
-Command = SimpleCommand | Subshell
+@dataclass(frozen=True, slots=True)
+class BraceGroup:
+    """`{ compound_list ; }`, optionally with redirections. Unlike a subshell it runs in the
+    current shell, so a `cd` or an assignment inside it outlives it."""
+
+    body: tuple[Statement, ...]
+    pos: int
+    redirects: tuple[Redirect, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class IfClause:
+    """`if c1; then b1; elif c2; then b2; else b3; fi`. `branches` pairs each condition with its
+    body, in order; `else_body` is None when there is no `else`."""
+
+    branches: tuple[tuple[tuple[Statement, ...], tuple[Statement, ...]], ...]
+    pos: int
+    else_body: tuple[Statement, ...] | None = None
+    redirects: tuple[Redirect, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class WhileClause:
+    """`while c; do b; done`, or `until` when `until` is True. The body may run any number of
+    times, the condition one more."""
+
+    condition: tuple[Statement, ...]
+    body: tuple[Statement, ...]
+    pos: int
+    until: bool = False
+    redirects: tuple[Redirect, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ForClause:
+    """`for name in w1 w2; do b; done`. `items` is None for `for name; do`, which loops over the
+    positional parameters."""
+
+    name: str
+    items: tuple[Word, ...] | None
+    body: tuple[Statement, ...]
+    pos: int
+    redirects: tuple[Redirect, ...] = ()
+
+
+Compound = Subshell | BraceGroup | IfClause | WhileClause | ForClause
+Command = SimpleCommand | Compound
 
 
 @dataclass(frozen=True, slots=True)
@@ -519,7 +568,32 @@ class Script:
     pos: int = 0
 
 
-Node = Script | Statement | AndOr | Pipeline | SimpleCommand | Subshell | Redirect | Assignment
+Node = (
+    Script
+    | Statement
+    | AndOr
+    | Pipeline
+    | SimpleCommand
+    | Subshell
+    | BraceGroup
+    | IfClause
+    | WhileClause
+    | ForClause
+    | Redirect
+    | Assignment
+)
+
+
+def bodies(node: Compound) -> tuple[tuple[Statement, ...], ...]:
+    """Every statement list inside a compound command, in source order."""
+    if isinstance(node, (Subshell, BraceGroup)):
+        return (node.body,)
+    if isinstance(node, IfClause):
+        lists = [s for branch in node.branches for s in branch]
+        return (*lists, node.else_body) if node.else_body is not None else tuple(lists)
+    if isinstance(node, WhileClause):
+        return (node.condition, node.body)
+    return (node.body,)
 
 
 def walk(node: Node):
@@ -545,14 +619,15 @@ def walk(node: Node):
     elif isinstance(node, SimpleCommand):
         yield from node.assignments
         yield from node.redirects
-    elif isinstance(node, Subshell):
-        for statement in node.body:
-            yield from walk(statement)
+    elif isinstance(node, (Subshell, BraceGroup, IfClause, WhileClause, ForClause)):
+        for statements in bodies(node):
+            for statement in statements:
+                yield from walk(statement)
         yield from node.redirects
 
 
 def simple_commands(root: Node):
-    """Every `SimpleCommand` in the tree, subshells included. The common case of `walk`."""
+    """Every `SimpleCommand` in the tree, compound commands included. The common case of `walk`."""
     return (n for n in walk(root) if isinstance(n, SimpleCommand))
 
 

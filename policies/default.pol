@@ -17,7 +17,9 @@ policy "workspace-confined" {
   zone temp   ["/tmp/**"]
 
   hosts trusted   ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org", "github.com", "*.githubusercontent.com"]
-  paths benign    ["/dev/null", "/dev/stdout", "/dev/stderr"]
+  # A process substitution `<(cmd)` is passed as /dev/fd/N, a pipe to `cmd`, whose own effects
+  # are judged like any other command's. /dev/stdin is the command's own input.
+  paths benign    ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/stdin", "/dev/fd/*"]
   paths workspace  ["{workspace}/**"]
   paths gate_files ["{gate}/**"]
   paths repo_config ["{workspace}/.git/config", "{workspace}/.git/hooks/**"]

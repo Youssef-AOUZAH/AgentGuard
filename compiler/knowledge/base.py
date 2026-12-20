@@ -270,6 +270,9 @@ for _name in (
     "ps",
     "tr",
     "printenv",
+    "break",
+    "continue",
+    "exit",
 ):
     TABLE[_name] = lambda name, args: []
 

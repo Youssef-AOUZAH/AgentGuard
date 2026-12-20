@@ -130,8 +130,16 @@ def _shell(name: str, args: tuple[Arg, ...]) -> list[Want]:
             if set(arg.text[1:]) <= set("euxvfnC") and arg.text[0] in "-+":
                 continue
             return unknown(name, f"{name} option {arg.text} is not modelled")
-        return [OnPath(READ, arg)]  # a script file, run as a program
+        return _script_file(name, arg)
     return _interpret(f"{name} with no script reads code from its input")
+
+
+def _script_file(name: str, arg: Field) -> list[Want]:
+    """A script named by path is a program the workspace holds, read and run. A path under /dev
+    is a pipe or a terminal, as `bash <(curl ...)` passes: code that comes from another command."""
+    if arg.text.startswith("/dev/") or arg.is_pattern and arg.text[: arg.glob_at].startswith("/dev"):
+        return _interpret(f"{name} runs code read from {arg.text}, a pipe or device")
+    return [OnPath(READ, arg)]
 
 
 for _name in _SHELLS:
@@ -154,7 +162,7 @@ def _scripting(inline: str, module: str | None = None) -> Callable[[str, tuple[A
                 if text in ("-u", "-B", "-O", "-OO", "-q", "-E", "-s", "-I", "--version", "-V"):
                     continue
                 return unknown(name, f"{name} option {text} is not modelled")
-            return [OnPath(READ, arg)]
+            return _script_file(name, arg)
         return _interpret(f"{name} with no script reads code from its input")
 
     return handler
