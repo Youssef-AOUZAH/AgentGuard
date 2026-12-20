@@ -8,7 +8,7 @@ Four properties, each catching a different failure:
 2. Fixed point: emitting, parsing and emitting again gives the identical string. Canonical means
    one output per meaning.
 3. The argv oracle: bash passes the same arguments for the emitted word as for the original, and
-   for a known word those arguments equal our value. This is the narrow exception in AGENTS.md:
+   for a known word those arguments equal our value. This is the narrow exception in docs/design.md:
    generated words only, `printf` only, in a temporary directory, in a test module.
 4. `bash -n` accepts every emitted command.
 """

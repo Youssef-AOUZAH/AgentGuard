@@ -2,7 +2,7 @@
 
 This is the contract between the lexer (`compiler/lexer.py`) and the parser. It deliberately
 does NOT define `Effect` or `Verdict`; those belong to the middle end and live in
-`compiler/types.py`, which is owned by the other half of the team (see TEAM.md).
+`compiler/types.py`, which is owned by the other half of the team (see README.md).
 
 The one idea that matters here is that a word is not a string. It is an ordered list of
 `WordPart`s, each of which remembers how it was written in the source. That is what lets the

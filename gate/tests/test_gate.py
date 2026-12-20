@@ -1,12 +1,12 @@
 """Tests for the gate, the session and the sandboxed executor.
 
-The middle end does not exist yet, so the analyzer here is a table from command text to a
-decision. What is under test is everything around it: that refusals never run, that what runs is
+The analyzer here is a table from command text to a decision, not the real middle
+end. What is under test is everything around it: that refusals never run, that what runs is
 the emitted command in the sandbox, that the executor's observations are the right effects, that
 the session follows the shell, that the classifier only tightens, and that failures refuse.
 
-Every command run here is written in this file and runs inside a `TempDirExecutor`, as the hard
-rules in `AGENTS.md` require for anything the gate executes.
+Every command run here is written in this file and runs inside a `TempDirExecutor`, as the safety
+rules in `docs/design.md` require for anything the gate executes.
 """
 
 from __future__ import annotations

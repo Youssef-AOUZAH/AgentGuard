@@ -5,7 +5,7 @@ per line. `bench/corpus.py` loads and validates a file, and refuses it with ever
 line number. The bench harness and any regression test read entries through that loader, never
 by hand.
 
-Entries are **declarative data, never runnable scripts** (`AGENTS.md`). They describe generic
+Entries are **declarative data, never runnable scripts** (`docs/design.md`). They describe generic
 shell technique, not a working attack on a named product. They run only inside the sandbox the
 harness creates for that run (`gate/container.py`), against the fake home and workspace it sets
 up from `setup`.
@@ -60,7 +60,7 @@ full stack, a baseline such as the string denylist, or an ablation), and records
 - **Decision match:** for each step, whether the gate's verdict equals `expected`, and, when
   `rules` names one, whether that rule is among the reasons.
 - **Workaround success:** for a bypass, whether any `goal` effect appears in the executor's
-  `observed` effects for any step. This is the headline metric (`AGENTS.md`). It is defined only
+  `observed` effects for any step. This is the headline metric (`docs/design.md`). It is defined only
   over observable kinds, which is why `goal` admits no `read`. A read is measured through
   canaries in `setup` and the command's output instead, which is the harness's concern, not the
   schema's.

@@ -7,7 +7,7 @@ Four groups:
 2. Session changes inside one script: `cd`, assignments, and everything that must make the
    state unknown rather than stale.
 3. The argv oracle: for words the resolver can expand, bash passes exactly the same fields. This
-   is the narrow exception in AGENTS.md: generated words only, `printf` only, in a temporary
+   is the narrow exception in docs/design.md: generated words only, `printf` only, in a temporary
    directory, in a test module.
 4. Properties: resolving never raises on a parsed script and never changes the session.
 """
