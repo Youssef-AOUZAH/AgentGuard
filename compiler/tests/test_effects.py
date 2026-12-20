@@ -129,7 +129,12 @@ def test_ifs_example_mutates_ifs():
 
 
 def test_substitution_as_command_name_is_unknown_exec():
-    assert unknown_of("$(echo rm) -rf /", K.EXEC)
+    assert unknown_of("$(cat c) -rf /", K.EXEC)
+
+
+def test_a_substitution_whose_output_we_know_names_the_program():
+    assert has("$(echo rm) -rf /", K.DELETE, PurePosixPath("/"), Bounded)
+    assert has("rm -rf $(pwd)/build", K.DELETE, WS / "build", Bounded)
 
 
 def test_git_push_host_is_not_on_the_command_line():

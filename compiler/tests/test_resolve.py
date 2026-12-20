@@ -190,10 +190,65 @@ def test_physical_cd_is_not_followed():
     assert isinstance(cwd("cd -P link/.. && rm x"), Unknown)
 
 
-def test_cd_makes_pwd_and_oldpwd_unknown():
-    st = state(PWD="/work/project", OLDPWD="/old")
-    assert isinstance(argv('cd /tmp && echo "$PWD"', st), Unresolved)
-    assert isinstance(argv('cd /tmp && echo "$OLDPWD"', st), Unresolved)
+def test_cd_sets_pwd_and_oldpwd_as_bash_does():
+    st = state(OLDPWD="/old")
+    assert argv('cd /tmp && echo "$PWD"', st) == ["echo", "/tmp"]
+    assert argv('cd /tmp && echo "$OLDPWD"', st) == ["echo", "/work/project"]
+    assert argv('cd sub/.. && echo "$PWD"', st) == ["echo", "/work/project"]  # logical, as cd -L
+
+
+def test_pwd_we_cannot_name_after_cd_is_unknown():
+    assert isinstance(argv('cd -P link && echo "$PWD"'), Unresolved)
+    assert isinstance(argv('cd "$X" && echo "$PWD"'), Unresolved)
+    # The cd may fail, so after `;` the shell is in one of two directories.
+    assert isinstance(argv('cd sub; echo "$PWD"'), Unresolved)
+
+
+def test_pwd_is_where_the_command_starts_whatever_the_session_says():
+    # Each command runs in a new bash, which resets a PWD that does not name its directory.
+    assert argv('echo "$PWD"', state(PWD="/etc")) == ["echo", "/work/project"]
+    assert argv('PWD=/etc; echo "$PWD"') == ["echo", "/etc"]  # assigned in the script, bash keeps it
+
+
+@pytest.mark.parametrize(
+    ("src", "expected"),
+    [
+        ("echo $(pwd)/b", ["echo", "/work/project/b"]),
+        ('cd sub && echo "$(pwd)"', ["echo", "/work/project/sub"]),
+        ("echo $(echo a b)", ["echo", "a", "b"]),
+        ('echo "$(echo a  b)"', ["echo", "a b"]),
+        ("x=$(echo build); echo $x", ["echo", "build"]),
+    ],
+)
+def test_substitutions_whose_output_we_know_are_folded(src, expected):
+    assert argv(src) == expected
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "echo $(cat f)",
+        "echo $(echo -e 'a\\tb')",
+        "echo $(echo 'a\\nb')",  # sh's echo would print a newline
+        "echo $(echo *)",
+        "echo $(echo $X)",
+        "echo $(pwd -P)",
+        "echo $(echo a; echo b)",
+        "echo $(echo a | tr a b)",
+        "echo $(echo a > f)",
+        "cd sub; echo $(pwd)",
+    ],
+)
+def test_other_substitutions_stay_unresolved(src):
+    assert isinstance(argv(src), Unresolved)
+
+
+def test_the_process_id_is_a_glob_in_its_directory():
+    (field,) = commands("rm /tmp/out.$$")[0].argv[1:]
+    assert field.text == "/tmp/out.*" and field.is_pattern
+    (field,) = commands('rm "/tmp/out.$$"')[0].argv[1:]
+    assert field.is_pattern  # quoted, bash does not glob, but the digits are still unknown
+    assert isinstance(argv("x=$$; echo $x"), Unresolved)
 
 
 def test_cd_with_cdpath_set_is_not_followed():

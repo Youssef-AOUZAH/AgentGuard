@@ -14,14 +14,18 @@ What it does, in bash's order (bash manual, "Shell Expansions"):
 - **Tilde expansion** of `~` against a tracked `HOME` if the session has one, else `state.home`
   (`docs/interfaces.md` S3). `~user`, `~+` and `~-` are unresolved.
 - **Parameter expansion** of `$name` and `${name}` from tracked variables. Operator forms, special
-  parameters and untracked names are unresolved: a value is never guessed, and nothing is read from
-  the real environment.
+  parameters other than `$$` and untracked names are unresolved: a value is never guessed, and
+  nothing is read from the real environment.
 - **Field splitting** of unquoted expansion results on `IFS`, with POSIX's whitespace rules.
 - **Pathname expansion** is not performed. A field with an active glob character records where
   the pattern starts, and `effects.py` bounds it to the directory before that point.
 
-Command substitution and arithmetic are always unresolved. A command substitution's own commands
-are still resolved, against a copy of the state, because they run and have effects of their own.
+Arithmetic is always unresolved, and so is a command substitution, except `$(pwd)` and `$(echo
+WORDS)` of known words, whose output we can work out (`_fold`). A command substitution's own
+commands are still resolved, against a copy of the state, because they run and have effects of
+their own. `$PWD` is the directory the command starts in, and follows `cd`; `$$`, the shell's
+process id, is digits we do not know, and stands as a glob `*` so a path built from it is
+bounded to its directory.
 
 **Session changes within one script.** `cd build && rm *` runs `rm` in `build`, so the resolver
 follows the working directory and variables through the script. Because a command can fail,
@@ -316,7 +320,11 @@ class _Outcome:
 def resolve(script: Script, state: SessionState) -> ResolvedScript:
     """Resolve every word in `script` against `state`. Never mutates `state` and never raises
     for a parsed script: what cannot be resolved is reported as `Unresolved` or `Unknown`."""
-    env = _Env(frozenset({state.cwd}), MappingProxyType(dict(state.variables)), state.home)
+    variables = dict(state.variables)
+    # Every command starts in a new bash, which sets PWD to the directory it starts in whatever
+    # it inherits: an inherited PWD that does not name that directory is replaced.
+    variables["PWD"] = str(state.cwd)
+    env = _Env(frozenset({state.cwd}), MappingProxyType(variables), state.home)
     resolver = _Resolver()
     resolver.statements(script.statements, env, depth=0)
     return ResolvedScript(script, tuple(resolver.out))
@@ -590,9 +598,18 @@ def _after(command: ResolvedCommand, env: _Env) -> _Outcome:
     if head in VARIABLE_BUILTINS:
         return _Outcome.same(_invalidate(head, args, env))
     if head in DIRECTORY_BUILTINS:
-        # bash sets PWD and OLDPWD on every directory change; we do not predict their text.
+        # bash sets PWD to the new directory, as `cd` read it (logically), and OLDPWD to the
+        # old PWD, on every directory change.
         moved = _change_directory(head, args, command, env)
-        moved = moved.with_variables({name: Unknown(f"set by {head}") for name in ("PWD", "OLDPWD")})
+        cwds = moved.cwds
+        pwd = str(next(iter(cwds))) if not isinstance(cwds, Unknown) and len(cwds) == 1 else None
+        old = env.variables.get("PWD")
+        moved = moved.with_variables(
+            {
+                "PWD": pwd if pwd is not None else Unknown(f"set by {head} to a directory we cannot name"),
+                "OLDPWD": old if isinstance(old, str) else Unknown(f"set by {head} from an unknown PWD"),
+            }
+        )
         return _Outcome(moved, env)
     return _Outcome.same(env)
 
@@ -798,6 +815,8 @@ def expand(word: Word, env: _Env) -> WordValue:
 
 def assigned_value(word: Word, env: _Env) -> str | Unknown:
     """The value an assignment stores: no splitting, no globbing, no brace expansion."""
+    if any(part.raw in _PID_PARAMS for part in _walk_parts(word.parts)):
+        return Unknown("$$ is the shell's process id, which we do not know")
     chars = _chars(word.parts, env, quoted=True)
     if isinstance(chars, Unresolved):
         return Unknown(chars.reason)
@@ -843,6 +862,19 @@ def _chars(parts: Iterable[WordPart], env: _Env, quoted: bool) -> list[_Char] | 
             if isinstance(home, Unknown):
                 return Unresolved(home.reason)
             out.extend((c, False, False) for c in str(home))
+        elif kind is PartKind.PARAM_EXP and part.raw in _PID_PARAMS:
+            # The process id is digits we do not know. A `*` that globs stands for every value it
+            # may take, so a path built from it is bounded to its directory, quoted or not.
+            out.append(("*", not quoted, True))
+        elif kind is PartKind.CMD_SUBST:
+            value = _fold(part, env)
+            if value is None:
+                return Unresolved(part.reason or f"{part.raw} has no known value")
+            if quoted:
+                out.append(("", False, False))
+                out.extend((c, False, False) for c in value)
+            else:
+                out.extend((c, True, c in GLOB_CHARS) for c in value)
         elif kind is PartKind.PARAM_EXP:
             value = _parameter(part, env)
             if isinstance(value, Unresolved):
@@ -864,6 +896,48 @@ def _chars(parts: Iterable[WordPart], env: _Env, quoted: bool) -> list[_Char] | 
         else:
             return Unresolved(part.reason or f"{part.raw} has no known value")
     return out
+
+
+_PID_PARAMS = frozenset({"$$", "${$}"})
+
+
+def _fold(part: WordPart, env: _Env) -> str | None:
+    """The output of a command substitution we can work out without running it, or None.
+
+    Only two commands print something we know: `pwd`, the one directory the shell is in, and
+    `echo` of known words with no option and no backslash (bash's `echo` prints backslashes as
+    they are, `sh`'s does not). The substitution's own commands are still analysed as they run;
+    this is only the text it puts back. Trailing newlines are removed, as bash does."""
+    script = part.script
+    if script is None or len(script.statements) != 1:
+        return None
+    statement = script.statements[0]
+    if statement.background or statement.and_or.rest:
+        return None
+    pipeline = statement.and_or.first
+    if pipeline.negated or len(pipeline.commands) != 1:
+        return None
+    command = pipeline.commands[0]
+    if not isinstance(command, SimpleCommand) or command.assignments or command.redirects:
+        return None
+    fields: list[Field] = []
+    for word in command.words:
+        value = expand(word, env)
+        if isinstance(value, Unresolved):
+            return None
+        fields.extend(value.fields)
+    if not fields or any(f.is_pattern for f in fields):
+        return None
+    head, *args = (f.text for f in fields)
+    if head == "pwd" and args in ([], ["-L"]):
+        if isinstance(env.cwds, Unknown) or len(env.cwds) != 1:
+            return None
+        text = str(next(iter(env.cwds)))
+    elif head == "echo" and not (args and args[0].startswith("-")) and not any("\\" in a for a in args):
+        text = " ".join(args)
+    else:
+        return None
+    return text.rstrip("\n")
 
 
 def _parameter(part: WordPart, env: _Env) -> str | Unresolved:
