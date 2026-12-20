@@ -46,6 +46,9 @@ from compiler.resolve import Field, ResolvedCommand, ResolvedScript, Unresolved,
 from compiler.syntax import Node, PartKind, RedirectOp
 from compiler.types import Bounded, Effect, EffectKind, Known, Program, SessionState, Unknown, Variable
 
+# Directories whose programs are the ones the knowledge table describes by name.
+SYSTEM_BIN = frozenset({"/bin", "/usr/bin", "/sbin", "/usr/sbin", "/usr/local/bin"})
+
 # How deep wrappers may nest (`sudo env timeout 5 nice rm x`) before the rest is unknown.
 MAX_WRAPPER_DEPTH = 8
 
@@ -132,6 +135,11 @@ def _run(head: str, args, cwds: Cwds, state: SessionState, origin: Node, depth: 
     if head == "":
         return []  # bash: command not found, nothing runs
     handler = TABLE.get(head) if "/" not in head else None
+    if handler is None and head.rpartition("/")[0] in SYSTEM_BIN:
+        # `/bin/cat` is the program `cat` finds on the PATH: R4 keeps these directories out of
+        # the agent's reach, so a known name there is the program the table describes.
+        head = head.rpartition("/")[2]
+        handler = TABLE.get(head)
     if handler is None:
         wants: list = unknown(head, f"{head} is not in the knowledge table")
     else:

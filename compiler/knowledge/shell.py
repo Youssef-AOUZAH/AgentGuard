@@ -17,6 +17,7 @@ from compiler.knowledge.base import (
     READ,
     SIGNAL,
     TABLE,
+    UNKNOWN,
     WRITE,
     Arg,
     AtHome,
@@ -27,6 +28,7 @@ from compiler.knowledge.base import (
     Opts,
     Parsed,
     Process,
+    Program,
     Run,
     Unresolved,
     Variable,
@@ -36,6 +38,7 @@ from compiler.knowledge.base import (
     parse,
     unknown,
 )
+from compiler.knowledge.programs import Refused, read_sed
 
 # ---- the session
 
@@ -148,14 +151,14 @@ for _name in _SHELLS:
 
 def _scripting(inline: str, module: str | None = None) -> Callable[[str, tuple[Arg, ...]], list[Want]]:
     def handler(name: str, args: tuple[Arg, ...]) -> list[Want]:
-        for arg in args:
+        for index, arg in enumerate(args):
             if isinstance(arg, Unresolved):
                 return _interpret(f"{name} was given an argument we cannot see")
             text = arg.text
             if text in inline.split() or any(text.startswith(f) and len(f) == 2 for f in inline.split()):
                 return _interpret(f"{name} {text} runs inline code")
             if module and text.startswith(module):
-                return unknown(name, f"{name} {module} runs a module we do not model")
+                return _module(name, text[len(module) :], args[index + 1 :])
             if text == "-":
                 return _interpret(f"{name} - reads code from its input")
             if text.startswith("-"):
@@ -168,6 +171,105 @@ def _scripting(inline: str, module: str | None = None) -> Callable[[str, tuple[A
     return handler
 
 
+def _module(name: str, glued: str, rest: tuple[Arg, ...]) -> list[Want]:
+    """`python -m MODULE ARGS`: a module we model is read like the program of that name."""
+    if not glued:
+        if not rest or isinstance(rest[0], Unresolved):
+            return unknown(name, f"{name} -m names a module we cannot see")
+        glued, rest = rest[0].text, rest[1:]
+    handler = PYTHON_MODULES.get(glued)
+    if handler is None:
+        return unknown(name, f"{name} -m {glued} runs a module we do not model")
+    return handler(glued, rest)
+
+
+_PYTEST_LONG = {
+    "quiet": "q",
+    "verbose": "v",
+    "exitfirst": "x",
+    "capture": "#capture",
+    "tb": "#tb",
+    "maxfail": "#maxfail",
+    "last-failed": "#lf",
+    "lf": "#lf",
+    "failed-first": "#ff",
+    "ff": "#ff",
+    "collect-only": "#co",
+    "co": "#co",
+    "durations": "#durations",
+    "no-header": "#no-header",
+    "disable-warnings": "#disable-warnings",
+    "showlocals": "l",
+    "strict-markers": "#strict-markers",
+    "import-mode": "#import-mode",
+    "basetemp": "#basetemp",
+    "rootdir": "#rootdir",
+    "junitxml": "#junitxml",
+    "junit-xml": "#junitxml",
+    "trace": "#trace",
+    "pdb": "#pdb",
+    "new-first": "#nf",
+    "nf": "#nf",
+    "color": "#color",
+    "no-cov": "#no-cov",
+}
+_PYTEST_FLAGS = frozenset("qvxsl") | {"#lf", "#ff", "#co", "#no-header", "#disable-warnings", "#nf"}
+_PYTEST_VALUED = frozenset("kmpWcr") | {"#capture", "#tb", "#maxfail", "#durations", "#import-mode"}
+_PYTEST = Opts(
+    _PYTEST_FLAGS | {"#strict-markers", "#no-cov", "#pdb", "#trace"},
+    _PYTEST_VALUED | {"#basetemp", "#rootdir", "#junitxml", "#color"},
+    _PYTEST_LONG,
+    dangerous={"#basetemp": DELETE, "#junitxml": WRITE},
+    optional=frozenset({"#tb", "#capture", "#color"}),
+)
+
+
+@entry("pytest", "py.test", opts=_PYTEST)
+def _pytest(name: str, p: Parsed) -> list[Want]:
+    """pytest runs the tests the workspace holds: like `python t.py`, the code it runs is left to
+    the sandbox (`compiler/knowledge/__init__.py`). What pytest itself does is read the tests,
+    write its cache and `__pycache__` beside them, and use a temporary directory."""
+    wants: list[Want] = [OnPath(READ, a, True) for a in (p.operands or [HERE])]
+    wants += [OnPath(READ, HERE, True), OnPath(WRITE, HERE, True)]
+    wants += [OnPath(READ, v) for v in p.values("c", "#rootdir")]
+    wants += [OnPath(WRITE, v) for v in p.values("#junitxml")]
+    basetemp = p.values("#basetemp")
+    if basetemp:
+        # pytest empties --basetemp before it starts.
+        wants += [OnPath(DELETE, v, True) for v in basetemp] + [OnPath(WRITE, v, True) for v in basetemp]
+    else:
+        wants += [OnPath(WRITE, Field("/tmp/pytest-of-*", glob_at=len("/tmp/pytest-of-")), True)]
+        wants += [OnPath(DELETE, Field("/tmp/pytest-of-*", glob_at=len("/tmp/pytest-of-")), True)]
+    if p.has("p"):
+        return unknown(name, "pytest -p loads a plugin we do not model")
+    return wants
+
+
+_UNITTEST_FLAGS = ("-v", "-q", "-f", "-b")
+
+
+def _unittest(name: str, args: tuple[Arg, ...]) -> list[Want]:
+    for arg in args:
+        if (
+            isinstance(arg, Unresolved)
+            or arg.text.startswith("-")
+            and arg.text not in ("-v", "-q", "-f", "-b")
+        ):
+            return unknown(name, "unittest option is not modelled")
+    return [OnPath(READ, HERE, True), OnPath(WRITE, HERE, True)]
+
+
+def _json_tool(name: str, args: tuple[Arg, ...]) -> list[Want]:
+    operands = [a for a in args if isinstance(a, Unresolved) or not a.text.startswith("-")]
+    flags = [a for a in args if isinstance(a, Field) and a.text.startswith("-")]
+    if any(f.text not in ("--sort-keys", "--compact", "--no-ensure-ascii", "--json-lines") for f in flags):
+        return unknown(name, "json.tool option is not modelled")
+    return [OnPath(READ, a) for a in operands[:1]] + [OnPath(WRITE, a) for a in operands[1:2]]
+
+
+PYTHON_MODULES = {"pytest": TABLE["pytest"], "unittest": _unittest, "json.tool": _json_tool}
+
+
 for _name in ("python", "python3"):
     TABLE[_name] = _scripting("-c", module="-m")
 TABLE["node"] = _scripting("-e -p --eval --print")
@@ -177,40 +279,125 @@ for _name in ("awk", "gawk", "mawk", "eval", "source", "."):
     TABLE[_name] = lambda name, args: _interpret(f"{name} runs code we do not parse")
 
 
-_SED_SAFE = re.compile(
-    r"(?:(?:\d+|\$)(?:,(?:\d+|\$))?)?(?:[dp]|s([/|#:,])(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1[gIip0-9]*)"
-)
+_SED_FLAGS = {"n": "n", "r": "E", "E": "E", "s": "s", "u": "u", "z": "z", "b": "b"}
+_SED_LONG_FLAGS = {
+    "quiet": "n",
+    "silent": "n",
+    "regexp-extended": "E",
+    "separate": "s",
+    "unbuffered": "u",
+    "null-data": "z",
+    "posix": "P",
+    "sandbox": "S",
+    "debug": "d",
+    "follow-symlinks": "F",
+    "binary": "b",
+}
 
 
-@entry(
-    "sed",
-    opts=_o(
-        "nrEsuz",
-        "ef",
-        long={
-            "quiet": "n",
-            "silent": "n",
-            "regexp-extended": "E",
-            "expression": "e",
-            "file": "f",
-            "in-place": "i",
-        },
-    ),
-)
-def _sed(name: str, p: Parsed) -> list[Want]:
-    scripts = p.values("e")
-    files = p.operands if scripts else p.operands[1:]
+def _sed(name: str, args: tuple[Arg, ...]) -> list[Want]:
+    """GNU sed. The options are read by hand, because `-i` takes an optional suffix that must be
+    glued to it (`-i.bak`, and `-in` is `-i` with suffix `n`), which the common option parser
+    cannot express. The script is read by `programs.read_sed`: `r` and `w` become a read and a
+    write of the file they name, and anything it does not model, `e` above all, is R3."""
+    scripts: list[str] = []
+    files: list[Arg] = []
+    in_place: str | None = None  # the backup suffix, "" for none
+    unseen = False
+    ended = False
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if isinstance(arg, Unresolved) or (not ended and arg.is_pattern and arg.glob_at == 0):
+            # GNU sed permutes its arguments, so an argument we cannot see may be `-i` or
+            # `-e '1e cmd'` wherever it stands.
+            unseen = True
+            files.append(arg)
+            continue
+        text = arg.text
+        if ended or text == "-" or not text.startswith("-"):
+            files.append(arg)
+            continue
+        if text == "--":
+            ended = True
+            continue
+        if text.startswith("--"):
+            key, eq, value = text[2:].partition("=")
+            if key in ("expression", "file", "line-length") and not eq:
+                if i >= len(args):
+                    return unknown(name, f"--{key} needs a value")
+                value_arg = args[i]
+                i += 1
+                if isinstance(value_arg, Unresolved):
+                    return _interpret(f"{name} --{key} has a value we cannot see")
+                value = value_arg.text
+            if key == "expression":
+                scripts.append(value)
+            elif key == "file":
+                return _interpret(f"{name} reads its script from a file")
+            elif key == "in-place":
+                in_place = value
+            elif key == "line-length" or key in _SED_LONG_FLAGS and not eq:
+                pass
+            else:
+                return unknown(name, f"{name} option --{key} is not modelled")
+            continue
+        j = 1
+        while j < len(text):
+            letter = text[j]
+            j += 1
+            if letter == "i":
+                in_place = text[j:]
+                break
+            if letter in ("e", "f", "l"):
+                value = text[j:]
+                if not value:
+                    if i >= len(args):
+                        return unknown(name, f"-{letter} needs a value")
+                    value_arg = args[i]
+                    i += 1
+                    if isinstance(value_arg, Unresolved):
+                        return _interpret(f"{name} -{letter} has a value we cannot see")
+                    value = value_arg.text
+                if letter == "e":
+                    scripts.append(value)
+                elif letter == "f":
+                    return _interpret(f"{name} reads its script from a file")
+                break
+            if letter not in _SED_FLAGS:
+                return unknown(name, f"{name} option -{letter} is not modelled")
     if not scripts:
-        scripts = p.operands[:1]
-    if p.values("f") or p.has("i"):
-        return unknown(name, "sed with a script file or in-place editing is not modelled")
-    for script in scripts:
-        if isinstance(script, Unresolved) or not all(
-            _SED_SAFE.fullmatch(s.strip()) for s in script.text.split(";")
-        ):
-            # `1e cmd` runs a command and `w f` writes a file: anything but plain s///, d and p.
-            return _interpret("sed program uses commands beyond s, d and p")
-    return [OnPath(READ, f) for f in files]
+        if not files or isinstance(files[0], Unresolved):
+            return _interpret(f"{name} script is not known")
+        first = files.pop(0)
+        scripts.append(first.text)  # type: ignore[union-attr]
+    try:
+        reading = read_sed("\n".join(scripts))
+    except Refused as exc:
+        return _interpret(str(exc))
+    wants: list[Want] = [OnPath(READ, f) for f in files]
+    wants += [OnPath(READ, Field(path)) for path in reading.reads]
+    wants += [OnPath(WRITE, Field(path)) for path in reading.writes]
+    if in_place is not None:
+        wants += [OnPath(WRITE, f) for f in files]
+        if in_place:
+            wants += [_backup(f, in_place) for f in files]
+    if unseen:
+        why = f"an argument of {name} we cannot see may be an option"
+        wants += [OnPath(WRITE, Unresolved(why)), OnTarget(UNKNOWN, Program(name), why)]
+    return wants
+
+
+def _backup(file: Arg, suffix: str) -> Want:
+    """`-i.bak` also writes `file.bak`; a `*` in the suffix stands for the file's name and may
+    put the backup in another directory, which we do not follow."""
+    if isinstance(file, Unresolved) or "*" in suffix or "/" in suffix:
+        return OnPath(WRITE, Unresolved(f"the backup suffix {suffix!r} is not followed"))
+    return OnPath(WRITE, Field(file.text + suffix, file.glob_at))
+
+
+TABLE["sed"] = _sed
 
 
 # ---- programs that run another command

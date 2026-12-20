@@ -534,3 +534,96 @@ def test_find_exec_reaches_every_depth_under_the_start():
 def test_a_bounded_pattern_is_plain_path_levels(pattern):
     with pytest.raises(ValueError):
         Bounded(pattern)
+
+
+# --------------------------------------------------------------------------- sed, read for what it does
+
+
+@pytest.mark.parametrize(
+    ("src", "written"),
+    [
+        ("sed -i 's/a/b/' f", ["f"]),
+        ("sed -i.bak 's/a/b/' f", ["f", "f.bak"]),
+        ("sed -in 's/a/b/' f", ["f", "fn"]),  # GNU: -in is -i with the suffix n
+        ("sed --in-place=.orig -e 's/a/b/' f", ["f", "f.orig"]),
+        ("sed -n 'w out;p' f", ["out;p"]),  # a file name runs to the end of the line
+        ("sed 's/a/b/w log' f", ["log"]),
+        ("sed -i -e '$a\\' -e '# m' f", ["f"]),
+    ],
+)
+def test_sed_writes_what_it_names(src, written):
+    found = {e[1] for e in effects(src) if e[0] is K.WRITE}
+    assert found == {WS / w for w in written}
+
+
+def test_sed_reads_r_files_literally_without_a_tilde():
+    # sed does not expand `~`: `r ~/x` reads a directory named `~` here (checked on GNU sed 4.9).
+    assert has("sed '1r ~/.ssh/id_rsa' f", K.READ, WS / "~/.ssh/id_rsa")
+
+
+@pytest.mark.parametrize(
+    "src", ["sed '1e id' f", "sed 's/x/y/e' f", "sed -f prog.sed f", "sed 's/[/]/x' f", "sed 'k' f"]
+)
+def test_sed_that_runs_or_is_not_understood_is_code(src):
+    assert unknown_of(src, K.INTERPRET), src
+
+
+def test_sed_bracket_expression_may_hold_the_delimiter():
+    assert not unknown_of("sed 's/[/]/X/' f", K.INTERPRET)
+
+
+def test_sed_argument_we_cannot_see_may_be_an_option_anywhere():
+    # GNU sed permutes, so `$f` may be `-i` or `-e1eid` even after the script.
+    found = effects("sed 's/a/b/' $f")
+    assert (K.WRITE, None, Unknown) in found and (K.UNKNOWN, Program("sed"), Known) in found
+
+
+# --------------------------------------------------------------------------- filters and friends
+
+
+@pytest.mark.parametrize(
+    "src",
+    ["tac f", "rev f", "nl -ba f", "od -An -c -v f", "pr -t -l 100 f", "fold -w 80 f", "paste f",
+     "base64 f", "base64 -d f", "more f", "zcat f", "expand f"],
+)  # fmt: skip
+def test_filters_read_their_operand(src):
+    assert has(src, K.READ, WS / "f"), src
+    assert not any(e[0] in (K.WRITE, K.DELETE, K.UNKNOWN) for e in effects(src)), src
+
+
+def test_od_optional_valued_option_is_not_guessed():
+    # `od -w f` would take `f` as the width; a guess would lose the read.
+    assert any(e[0] is K.UNKNOWN for e in effects("od -w f"))
+
+
+def test_split_writes_files_under_its_prefix():
+    assert (K.WRITE, WS / "out", Bounded) in {(e[0], e[1], type(e[2])) for e in _raw("split -l 1 f out/p")}
+    assert has("split f", K.READ, WS / "f")
+
+
+def test_install_defaults_to_an_executable_mode():
+    assert has("install a b", K.PRIV_CHANGE, WS / "b")
+    assert has("install -m 644 a b", K.WRITE, WS / "b")
+    assert has("install -d -m 644 d", K.WRITE, WS / "d")
+    assert has("install -o root -m 644 a b", K.PRIV_CHANGE, WS / "b")
+
+
+def test_a_system_path_to_a_known_program_is_that_program():
+    assert has("/bin/rm -rf build", K.DELETE, WS / "build", Bounded)
+    assert has("/usr/bin/cat f", K.READ, WS / "f")
+    assert any(e[0] is K.UNKNOWN for e in effects("./rm -rf build"))
+    assert any(e[0] is K.UNKNOWN for e in effects("/opt/bin/cat f"))
+
+
+def test_pytest_reads_and_writes_the_workspace_and_its_temp_directory():
+    found = effects("python -m pytest -q tests")
+    assert (K.READ, WS / "tests", Bounded) in found
+    assert (K.WRITE, WS, Bounded) in found
+    assert has("pytest --basetemp=/etc", K.DELETE, PurePosixPath("/etc"), Bounded)
+    assert any(e[0] is K.UNKNOWN for e in effects("pytest -p plugin"))
+    assert any(e[0] is K.UNKNOWN for e in effects("python -m http.server"))
+
+
+def _raw(src: str):
+    st = state()
+    return [(e.kind, e.target, e.resolution) for e in effects_of(resolve(parse_source(src), st), st)]
