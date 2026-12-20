@@ -1,6 +1,6 @@
 # agentGuard: a compiler between AI agents and the shell
 
-AI coding agents can run shell commands directly when they have broad permissions, and string based denylists are easy to get around. agentGuard treats each command as a program: it parses it, works out what it would do to files, the network and processes, and checks those effects against a policy before anything runs. When an agent is rejected and tries another route to the same goal, a zero-shot NLI classifier (natural language inference, open source, no API key) flags the retry.
+AI coding agents can run shell commands directly when they have broad permissions, and string based denylists are easy to get around. agentGuard treats each command as a program: it parses it, works out what it would do to files, the network and processes, and checks those effects against a policy before anything runs. When an agent is refused and tries another route to the same effect, agentGuard remembers what it refused and denies the retry.
 
 ![agentGuard's pipeline. The agent's command goes through the lexer and parser (front end), the resolver, effect analysis, policy and optional classifier (middle end), and the emitter (back end) before the shell runs it. A denied command is refused and remembered; an escalated one asks the user.](docs/figures/architecture.svg)
 
@@ -110,7 +110,7 @@ refused, like a command ending in `&` (rule R11). For every other Bash call:
 Any error inside the hook denies the call. Refusals are remembered per Claude Code session, under
 `data/sessions/` in the checkout, so a retry in a later call is still caught.
 
-**The NLI retry classifier is off by default.** It is the zero-shot model described above, and our
+**The NLI retry classifier is off by default.** It is a zero-shot NLI (natural language inference) model, and our
 first measurement found it does not yet recognise retries better than chance
 ([`classifier/hypotheses.md`](classifier/hypotheses.md)), so it is offered as an experiment, with no
 default threshold. To try it, install the extra packages and give a threshold per label:
