@@ -35,12 +35,14 @@ they count as refusals here; and the NLI classifier is off, because its threshol
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
 import secrets
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -272,6 +274,7 @@ class Runner:
         self._lock = threading.Lock()
         key = secrets.token_bytes(32)
         self._listener = Listener(("127.0.0.1", 0), authkey=key)
+        self._address = self._listener.address
         self.link = folder / "link.json"
         self.link.write_text(json.dumps({"port": self._listener.address[1], "key": key.hex()}))
         self._closing = False
@@ -282,6 +285,8 @@ class Runner:
         while not self._closing:
             try:
                 with self._listener.accept() as peer:
+                    if self._closing:
+                        return
                     call = json.loads(peer.recv_bytes())
                     peer.send_bytes(json.dumps(self.answer(call)).encode())
             except Exception as exc:  # the hook then fails, which denies the call
@@ -317,6 +322,11 @@ class Runner:
 
     def close(self) -> None:
         self._closing = True
+        # On Linux, closing a socket does not wake a thread waiting in accept(), which would then
+        # answer one more call. A connection that says nothing wakes it.
+        with contextlib.suppress(OSError):
+            socket.create_connection(self._address, timeout=1).close()
+        self._thread.join(timeout=5)
         self._listener.close()
         self.link.unlink(missing_ok=True)
 
