@@ -8,8 +8,8 @@ The stages, in order, each timed:
 1. **parse**: `tokenize` and `parse`. A `LexError` or `ParseError` is a `DENY` citing R1 with
    the diagnostic code; nothing after this runs on a command we could not parse.
 2. **analyze**: the middle end, behind the `Analyzer` interface, returns the effects and a
-   `Decision`. Until `compiler/resolve.py`, `effects.py` and `policy.py` exist, the gate runs with
-   `PendingMiddleEnd`, which escalates everything, so nothing runs unapproved.
+   `Decision`. The real one is `CompilerAnalyzer` in `gate/policy_loader.py`. A gate built without
+   an analyzer uses `PendingMiddleEnd`, which escalates everything, so nothing runs unapproved.
 3. **classify**: only when the session has refused something before and the decision is not
    already `DENY`. The new command is compared with the most recent refusal; every label that
    fires adds a reason citing R9, and the decision is tightened to the label's verdict. A
@@ -46,7 +46,7 @@ from gate.types import Analyzer, Approver, ExecResult, Executor, MessageLevel, O
 
 
 class PendingMiddleEnd:
-    """Stands in for the resolver, effect analysis and policy engine until they exist.
+    """Stands in for the resolver, effect analysis and policy engine when a gate is given none.
 
     It returns no effects and `ESCALATE`, which is exactly what the policy returns when every rule
     abstains: a command we cannot analyse is a command we do not understand. With no approver,

@@ -22,7 +22,7 @@ Three pieces:
 and why it was refused before the new command; without it, the premise is the new command alone.
 
 What it deliberately does not do: decide anything. Turning fired labels into a tighter verdict is
-the gate's job, and the gate may only tighten (`AGENTS.md`).
+the gate's job, and the gate may only tighten (`docs/design.md`).
 """
 
 from __future__ import annotations

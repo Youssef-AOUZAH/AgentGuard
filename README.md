@@ -23,7 +23,7 @@ command -> lexer -> parser -> resolver -> effect analysis -> policy -> classifie
                                                   verdict: ALLOW | DENY | ESCALATE
 ```
 
-Anything the compiler cannot resolve statically is escalated, never silently allowed. The classifier can only make a verdict stricter. Approved commands run in a sandbox. Full design, safety rules and literature are in [`AGENTS.md`](AGENTS.md).
+Anything the compiler cannot resolve statically is escalated, never silently allowed. The classifier can only make a verdict stricter. Approved commands run in a sandbox. The full design and safety rules are in [`docs/design.md`](docs/design.md), and the literature is in [`docs/related-work.md`](docs/related-work.md).
 
 ## Using it
 
@@ -140,13 +140,20 @@ Each of `compiler/`, `classifier/`, `gate/` and `bench/` has its own tests and a
 
 ## Safety
 
-The compiler never executes the commands it analyzes. It fails closed: errors mean DENY or ESCALATE. Destructive test commands run only in disposable sandboxes, never on real files. No secrets or real personal data are committed. See the hard rules in `AGENTS.md`, and [`SECURITY.md`](SECURITY.md) for how to report a bypass and how we handle bypasses we find in other people's tools.
+The compiler never executes the commands it analyzes. It fails closed: errors mean DENY or ESCALATE. Destructive test commands run only in disposable sandboxes, never on real files. No secrets or real personal data are committed. See the safety rules in [`docs/design.md`](docs/design.md), and [`SECURITY.md`](SECURITY.md) for how to report a bypass and how we handle bypasses we find in other people's tools.
 
-## Getting started
+## Who owns what
 
-1. Read [`AGENTS.md`](AGENTS.md) in full. It holds the project context, literature, safety rules, interfaces and working rules for humans and coding agents.
-2. Check [`TEAM.md`](TEAM.md) for the division of work. Both members own pieces in every area, and review each other's work.
-3. Install and check:
+Each member owns one piece in every area, and a pull request needs the other member's approval to merge.
+
+| Area | Youssef Aouzah | Younes Menfalouti |
+|---|---|---|
+| Compiler | Lexer, parser, grammar, emitter, policy language front end | Resolver, effect analysis, policy evaluator |
+| Classifier | NLI pipeline, thresholds, calibration | Label set and dataset |
+| Gate and evaluation | Gate, sandboxed executors, command line | Corpus, baselines, experiments, metrics |
+| Paper | Introduction, related work | Design, evaluation, discussion |
+
+## Running the tests
 
 ```
 pip install -r requirements-dev.txt
@@ -154,9 +161,7 @@ ruff check . && ruff format --check .
 pytest
 ```
 
-The classifier needs extra packages (`pip install -r requirements.txt`) and downloads an open NLI model on first use; the tests never do.
-
-4. Work on your own branch and open a pull request into `main`; see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+The tests never download a model. [`CONTRIBUTING.md`](CONTRIBUTING.md) describes how changes are made.
 
 ## Licence
 

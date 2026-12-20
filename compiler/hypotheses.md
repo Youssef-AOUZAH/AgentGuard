@@ -1,6 +1,6 @@
 # Hypotheses: compiler
 
-Record each finished experiment here before starting the next one (template in AGENTS.md).
+Record each finished experiment here before starting the next one (template in docs/design.md).
 
 ## H1: Effect-based rules block more bypasses in the corpus than a string denylist, at equal false-rejection rate.
 Status: open
