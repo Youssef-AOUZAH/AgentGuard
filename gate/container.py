@@ -3,7 +3,7 @@
 Same interface and same `ExecResult` as `TempDirExecutor` in `gate/executor.py`, and the same
 script around the command, snapshot format and effect mapping, which live there. What changes is
 where the command runs, and that is what makes this the backend for the bypass corpus and the
-agent experiments, where commands are destructive on purpose (`AGENTS.md`, hard rules).
+agent experiments, where commands are destructive on purpose (`docs/design.md`, safety rules).
 
 **The container.** One long-lived container per executor, started from `image` with:
 

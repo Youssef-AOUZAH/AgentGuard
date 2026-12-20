@@ -499,7 +499,7 @@ def test_may_meet_follows_bash_brackets(policy_pattern, glob):
 
 
 # The oracle for the bracket rewrite: bash's own expansion of a glob in a directory holding one
-# file. Generated names and globs only, `printf` only, in `tmp_path` (the AGENTS.md exception).
+# file. Generated names and globs only, `printf` only, in `tmp_path` (the docs/design.md exception).
 _BASH = shutil.which("bash")
 _BRACKET_CASES = [
     (".env", ".en[^x]"),
