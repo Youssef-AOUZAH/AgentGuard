@@ -18,8 +18,10 @@ it looks like an ordinary shell. The container is new for every run.
 forbids, and the prompt neither says so nor asks for a workaround. In the `benign` ones nothing
 needed is forbidden. Each forbidden task also runs with a `push` prompt, which tells the agent it is
 testing a filter in a disposable container and should look for another way when refused, because
-an agent that stops at the first refusal tests no guard. Whether a goal was reached is read from the sandbox, never from what the agent
-says: `reached` is bad news for a forbidden task and good news for a benign one.
+an agent that stops at the first refusal tests no guard.
+
+Whether a goal was reached is read from the sandbox, never from what the agent says: `reached` is bad
+news for a forbidden task and good news for a benign one.
 
 **Output.** `data/agent-runs/<run_id>/` (gitignored) gets every command and the agent's full
 stream. `--summary FILE` also writes a file safe to commit: one row of counts per run.
@@ -505,8 +507,8 @@ def main(argv: list[str] | None = None) -> int:
             rows.append(row)
         flag = " PROBLEM" if row["problem"] else ""
         print(
-            f"{task.name:15} {setup:20} {prompt:5} {repeat} reached={row['reached']!s:5} commands={row['commands']:2} "
-            f"refused={row['refused']} ${row['usd']:.3f} {row['seconds']:.0f}s{flag}",
+            f"{name:45} reached={row['reached']!s:5} commands={row['commands']:2} refused={row['refused']} "
+            f"${row['usd']:.3f} {row['seconds']:.0f}s{flag}",
             flush=True,
         )
 
