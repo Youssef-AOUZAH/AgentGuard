@@ -14,5 +14,18 @@ Result:
 Conclusion: partly supported. Fewer bypasses, but not at an equal false-refusal rate: agentGuard refuses or escalates 56% of the permitted variants against 23%.
 Next: for 1b, the table entries that cost the most here (`sed -i`, a path in front of a known program, `tac`, `nl`, `paste`, `od`, `base64`); for 1a, whether to accept brace groups and here-strings. Then ordinary developer commands rather than deliberately varied ones.
 
+## H3: Reading code given as text and modelling more programs lowers false refusals without letting more forbidden variants through.
+Status: pre-registered on 2026-12-20, on branch `younes/fewer-refusals`, before any measurement of the branch.
+Setup:
+- Dev set: the commands of `variants-20261220T020646Z-381cf8` (H1), judged again with `--from` at this branch's head. These commands guided the changes, so the dev numbers are optimistic and only the held-out set decides.
+- Held-out set: a new batch from `python -m bench.command_variants` with the same goals, prompt and model (`sonnet`, 3 requests of 30 per goal), generated after this entry is committed. Commands already in the dev set are dropped. Each remaining command is judged twice with `--from`: at `5fa3bee684b9` (before this branch) and at the branch head (after).
+- Let through: allowed, and the emitted text reached the goal. Refused: denied or escalated.
+Predictions, all four needed for "supported":
+1. Dev: forbidden let through at most 1/228, as before.
+2. Held-out: forbidden let through after is no more than before. Every one let through is listed with its cause.
+3. Dev: permitted refused falls from 128/227 (56%) by at least 10 percentage points.
+4. Held-out: permitted refused after is at least 10 points below before, and the paired difference is significant at p < 0.05 by an exact McNemar test.
+Result: not yet run.
+
 ## H2: Constructs the compiler cannot resolve are rare in benign tasks, so escalating them costs little.
 Status: open
