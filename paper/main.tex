@@ -1,9 +1,9 @@
 % agentGuard: the final report.
 % Build with `latexmk -pdf main.tex` from this folder.
 %
-% Section owners (TEAM.md, "Shared work"): introduction and related work, Youssef;
-% design, evaluation and discussion, Younes. Every number in this paper must carry a run_id
-% from a hypotheses.md entry (AGENTS.md); every number taken from another paper must be checked
+% Section owners: introduction and related work, Youssef; design, evaluation and discussion, Younes
+% (first draft written by Youssef, for Younes to revise). Every number in this paper must carry a run_id
+% from a hypotheses.md entry (docs/design.md); every number taken from another paper must be checked
 % against that paper's own text before submission and its \checkcite marker removed.
 \documentclass[11pt]{article}
 
@@ -31,26 +31,30 @@
 \title{\sys: Compiling Agent Shell Commands to Effects Before They Run}
 \author{Youssef Aouzah \and Younes Menfalouti\\[2pt]
   \small College of Computing, Mohammed VI Polytechnic University}
-\date{Draft}
+\date{Working draft, 20 December 2026. Not the final version.}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-To be written last, from the results.
+AI coding agents run shell commands on developers' machines, usually guarded by a list of forbidden strings. The same effect
+can be written in many ways, so such lists are easy to pass, and an agent whose command is refused may simply look
+for another. We present \sys{}, a compiler that sits between an agent and the shell. It parses each command in a specified
+subset of bash, computes the files, hosts and programs the command would touch, judges those effects against a policy, and
+runs its own rewriting of the command it judged. On 228 working commands for four forbidden goals, \sys{} let
+through 4 and a denylist 33; three of the four were one bug, since fixed. The price is false refusals: it let through 44\%
+of matching harmless commands, against 77\% for the denylist. In 185 runs of a real coding agent the two guards
+did equally well, because the agent respected the refusal even when asked to look for another way. A more informative
+refusal led to fewer further attempts, not more. A zero-shot classifier meant to recognise retries did no better than
+chance, while a rule over effects caught nearly all of them in our scenarios.
 \end{abstract}
 
 \input{sections/introduction}
 \input{sections/related-work}
 
-\section{Design}\label{sec:design}
-Younes drafts this section.
-
-\section{Evaluation}\label{sec:evaluation}
-Younes drafts this section.
-
-\section{Discussion and Limitations}\label{sec:discussion}
-Younes drafts this section.
+\input{sections/design}
+\input{sections/evaluation}
+\input{sections/discussion}
 
 \bibliographystyle{plain}
 \bibliography{references}

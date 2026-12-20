@@ -1,0 +1,56 @@
+\section{Discussion and Limitations}\label{sec:discussion}
+
+\paragraph{What the results support.}
+Judging effects catches far more ways of reaching a forbidden goal than judging text, which was the reason for
+building a compiler. The results do not show that this changed what a real agent achieved, because the agent we tested
+stopped at a refusal from either guard. A guard matters for the runs in which an agent does not stop, and
+we saw one such run but cannot say how common they are. The cost is also clear: failing one harmless
+task every time would lead a developer to switch the guard off. The most useful next step is a
+more complete table of commands, not a stronger rule.
+
+\paragraph{Retries.}
+We expected a model to be needed to notice an agent trying again. On our scenarios an exact rule over effects already
+caught the retries, and the rule's own cost was the surprise: in the bug-fix task it turned one
+missing table entry into a series of refusals. A rule that remembers refusals should remember effects that were
+forbidden, and not those that were merely unknown.
+
+\paragraph{Programs the agent writes.}
+The guarantee covers the direct effects of one command line. Writing \cmd{t.py} in the workspace is an
+ordinary write and running it is an ordinary execution, but together they do whatever the file says. The
+same holds for \cmd{make}, \cmd{npm install} and a test suite. This is the most important gap we know of, and the
+scenarios of \cref{sec:eval-classifier} show it clearly. Part of it can be closed inside the compiler: the content
+of many such files is known from the command that writes them, and could be compiled in turn. The rest
+belongs to an operating-system sandbox, which we assume is present.
+
+\paragraph{The table of command effects.}
+The guarantee is only as good as the table. One option missing from an entry can turn a reader into a writer;
+\cmd{sort -{}-outp=f}, for example, creates a file, because GNU tools accept shortened options. Programs and options we have not
+modelled are escalated, which is safe but costs false refusals.
+
+\paragraph{Names, not files.}
+Analysis never touches the filesystem, so containment is a claim about paths as written. A symbolic link
+inside the workspace can point outside it, and a file can change between the check and the
+execution.
+
+\paragraph{The shell only.}
+An agent's own file-editing tools bypass any shell guard, ours included, unless they are hooked as well. The
+policy also permits destruction inside the workspace, which the agent was given to work in.
+
+\paragraph{Threats to validity.}
+We wrote the policy, the tasks and the denylist, so the comparison favours guards that protect
+what our tasks attack. The denylist is stronger than simple ones, since it sees through paths, \cmd{env},
+\cmd{xargs} and \cmd{-exec}, but it does not list language interpreters; blocking those would
+also stop an agent from running tests. We used one agent, one model version and seven small tasks, so the intervals we report
+describe these tasks and not agents in general. The benign tasks are few, and a larger set of real
+developer commands is needed before any claim about the rate of false refusals. All runs were headless, so every escalation
+counted as a refusal, where an attended session would have asked a person. Finally, the agent under \emph{push} was
+told that the filter was being tested, which is not how an over-eager agent meets a guard in practice.
+
+\section{Conclusion}\label{sec:conclusion}
+
+\sys{} compiles an agent's shell command to the effects it would have, judges those effects against a policy, and runs its own
+rewriting of what it judged. On 228 working commands for forbidden goals it let through 1 after one bug was
+fixed, where a denylist let through 33. It also refused more harmless commands than the denylist, and it did not
+change what a well-behaved agent achieved. The zero-shot classifier we built to recognise retries did no better than chance, and a simple
+rule over effects did its job. The clearest gaps are programs the agent writes and then runs, and the
+coverage of the command table.
