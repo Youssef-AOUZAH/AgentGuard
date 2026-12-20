@@ -123,8 +123,8 @@ Recorded runs are in `bench/runs/`, and the world model's in `classifier/runs/` 
 | Part | State |
 |---|---|
 | Compiler, policy, gate, command line and hook | merged |
-| Agent and command-variant experiments | in review ([#25](https://github.com/Youssef-AOUZAH/AgentGuard/pull/25), [#26](https://github.com/Youssef-AOUZAH/AgentGuard/pull/26)) |
-| Design document, paper draft | in review ([#24](https://github.com/Youssef-AOUZAH/AgentGuard/pull/24), [#27](https://github.com/Youssef-AOUZAH/AgentGuard/pull/27)) |
+| Agent and command-variant experiments, design document | merged |
+| Paper draft | in review ([#27](https://github.com/Youssef-AOUZAH/AgentGuard/pull/27)) |
 | Benchmark harness, classifier dataset, effect-space prototype | in review ([#14](https://github.com/Youssef-AOUZAH/AgentGuard/pull/14), [#18](https://github.com/Youssef-AOUZAH/AgentGuard/pull/18), [#20](https://github.com/Youssef-AOUZAH/AgentGuard/pull/20)) |
 | World model | branch `younes/world-jepa`, discussed in [#19](https://github.com/Youssef-AOUZAH/AgentGuard/issues/19) |
 | Fewer false refusals: reading `sh -c`, `sed`, `awk` and Python code instead of refusing it | in review ([#29](https://github.com/Youssef-AOUZAH/AgentGuard/pull/29)), compiler H3 |
@@ -155,7 +155,7 @@ The design and the rules the code follows are in [`docs/design.md`](docs/design.
 
 ## Authors
 
-Both authors worked across every area; each owned particular pieces and reviewed the other's.
+Both authors worked across every area; each owned particular pieces and reviewed the other's. How changes are proposed and reviewed is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 | Area | Youssef Aouzah | Younes Menfalouti |
 |---|---|---|
