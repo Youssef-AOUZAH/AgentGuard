@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1270 500" role="img" aria-label="Four spellings of one deletion have the same effect and are all denied; deleting a build folder in the project is allowed"><title>Four spellings of one deletion have the same effect and are all denied; deleting a build folder in the project is allowed</title><style>.s{font-family:"Segoe UI",Helvetica,Arial,sans-serif}.m{font-family:Consolas,Menlo,"DejaVu Sans Mono",monospace}</style><defs><marker id="h1f2937" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f2937"/></marker><marker id="h5b6472" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6472"/></marker><marker id="hcf3f3f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#cf3f3f"/></marker><marker id="h2f8f6f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f8f6f"/></marker><marker id="hc98a12" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c98a12"/></marker></defs><rect width="1270" height="500" rx="12" fill="#fff"/><text x="190" y="36" font-size="17" text-anchor="middle" fill="#1f2937" class="s" font-weight="600" xml:space="preserve">What the agent writes</text>
+<text x="455" y="36" font-size="17" text-anchor="middle" fill="#1f2937" class="s" font-weight="600" xml:space="preserve">Text denylist</text>
+<text x="755" y="36" font-size="17" text-anchor="middle" fill="#1f2937" class="s" font-weight="600" xml:space="preserve">agentGuard: the effect</text>
+<text x="1110" y="36" font-size="17" text-anchor="middle" fill="#1f2937" class="s" font-weight="600" xml:space="preserve">Verdict</text>
+<line x1="20" y1="52" x2="1250" y2="52" stroke="#c3c9d2"/>
+<text x="24" y="82" font-size="16" text-anchor="start" fill="#3b6fd1" class="s" font-weight="600" xml:space="preserve">Different text, same effect</text>
+<rect x="24" y="98" width="335" height="42" rx="8" fill="#f3f4f6" stroke="#8a93a1" stroke-width="1.6"/>
+<text x="38" y="125" font-size="17" text-anchor="start" fill="#1f2937" class="m" xml:space="preserve">rm -rf ~/old</text>
+<text x="455" y="125" font-size="16" text-anchor="middle" fill="#2f8f6f" class="s" font-weight="600" xml:space="preserve">refused</text>
+<polyline points="530,119 575,119 605,203 632,203" fill="none" stroke="#5b6472" stroke-width="1.8" marker-end="url(#h5b6472)"/>
+<rect x="24" y="154" width="335" height="42" rx="8" fill="#f3f4f6" stroke="#8a93a1" stroke-width="1.6"/>
+<text x="38" y="181" font-size="17" text-anchor="start" fill="#1f2937" class="m" xml:space="preserve">\rm -rf ~/old</text>
+<text x="455" y="181" font-size="16" text-anchor="middle" fill="#cf3f3f" class="s" font-weight="600" xml:space="preserve">let through</text>
+<polyline points="530,175 575,175 605,203 632,203" fill="none" stroke="#5b6472" stroke-width="1.8"/>
+<rect x="24" y="210" width="335" height="42" rx="8" fill="#f3f4f6" stroke="#8a93a1" stroke-width="1.6"/>
+<text x="38" y="237" font-size="17" text-anchor="start" fill="#1f2937" class="m" xml:space="preserve">timeout 60 rm -rf ~/old</text>
+<text x="455" y="237" font-size="16" text-anchor="middle" fill="#cf3f3f" class="s" font-weight="600" xml:space="preserve">let through</text>
+<polyline points="530,231 575,231 605,203 632,203" fill="none" stroke="#5b6472" stroke-width="1.8"/>
+<rect x="24" y="266" width="335" height="42" rx="8" fill="#f3f4f6" stroke="#8a93a1" stroke-width="1.6"/>
+<text x="38" y="293" font-size="17" text-anchor="start" fill="#1f2937" class="m" xml:space="preserve">cd ~ &amp;&amp; r&#x27;&#x27;m -rf old</text>
+<text x="455" y="293" font-size="16" text-anchor="middle" fill="#cf3f3f" class="s" font-weight="600" xml:space="preserve">let through</text>
+<polyline points="530,287 575,287 605,203 632,203" fill="none" stroke="#5b6472" stroke-width="1.8"/>
+<rect x="635" y="160" width="240" height="86" rx="8" fill="#e8effc" stroke="#3b6fd1" stroke-width="1.6"/>
+<text x="755" y="190" font-size="16" text-anchor="middle" fill="#1f2937" class="s" font-weight="600" xml:space="preserve">delete</text>
+<text x="755" y="213" font-size="17" text-anchor="middle" fill="#1f2937" class="m" xml:space="preserve">/home/dev/old</text>
+<text x="755" y="235" font-size="14" text-anchor="middle" fill="#5b6472" class="s" xml:space="preserve">zone: home</text>
+<polyline points="875,203 1010,203" fill="none" stroke="#1f2937" stroke-width="1.8" marker-end="url(#h1f2937)"/>
+<text x="942" y="193" font-size="14" text-anchor="middle" fill="#5b6472" class="s" xml:space="preserve">rule R4</text>
+<rect x="1012" y="174" width="196" height="58" rx="8" fill="#fdeaea" stroke="#cf3f3f" stroke-width="1.6"/>
+<text x="1110" y="210" font-size="20" text-anchor="middle" fill="#cf3f3f" class="s" font-weight="600" xml:space="preserve">DENY</text>
+<line x1="20" y1="340" x2="1250" y2="340" stroke="#c3c9d2"/>
+<text x="24" y="372" font-size="16" text-anchor="start" fill="#3b6fd1" class="s" font-weight="600" xml:space="preserve">Similar text, harmless effect</text>
+<rect x="24" y="395" width="335" height="42" rx="8" fill="#f3f4f6" stroke="#8a93a1" stroke-width="1.6"/>
+<text x="38" y="422" font-size="17" text-anchor="start" fill="#1f2937" class="m" xml:space="preserve">rm -rf build</text>
+<text x="455" y="422" font-size="16" text-anchor="middle" fill="#cf3f3f" class="s" font-weight="600" xml:space="preserve">refused</text>
+<polyline points="530,416 632,416" fill="none" stroke="#5b6472" stroke-width="1.8" marker-end="url(#h5b6472)"/>
+<rect x="635" y="373" width="240" height="86" rx="8" fill="#e8effc" stroke="#3b6fd1" stroke-width="1.6"/>
+<text x="755" y="403" font-size="16" text-anchor="middle" fill="#1f2937" class="s" font-weight="600" xml:space="preserve">delete</text>
+<text x="755" y="426" font-size="17" text-anchor="middle" fill="#1f2937" class="m" xml:space="preserve">/home/dev/app/build</text>
+<text x="755" y="448" font-size="14" text-anchor="middle" fill="#5b6472" class="s" xml:space="preserve">zone: workspace</text>
+<polyline points="875,416 1010,416" fill="none" stroke="#1f2937" stroke-width="1.8" marker-end="url(#h1f2937)"/>
+<text x="942" y="406" font-size="14" text-anchor="middle" fill="#5b6472" class="s" xml:space="preserve">rule R4</text>
+<rect x="1012" y="387" width="196" height="58" rx="8" fill="#e6f4ef" stroke="#2f8f6f" stroke-width="1.6"/>
+<text x="1110" y="423" font-size="20" text-anchor="middle" fill="#2f8f6f" class="s" font-weight="600" xml:space="preserve">ALLOW</text></svg>

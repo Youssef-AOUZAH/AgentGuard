@@ -1,6 +1,10 @@
 # agentGuard: a compiler between AI agents and the shell
 
-AI coding agents can run shell commands directly when they have broad permissions, and string based denylists are easy to get around. agentGuard treats each command as a program: it parses it, works out what it would do to files, the network and processes, and checks those effects against a policy before anything runs. When an agent is rejected and tries another route to the same goal, a zero-shot NLI classifier (natural language inference, open source, no API key) flags the retry.
+AI coding agents can run shell commands directly when they have broad permissions, and string based denylists are easy to get around. agentGuard treats each command as a program: it parses it, works out what it would do to files, the network and processes, and checks those effects against a policy before anything runs. When an agent is refused and tries another route to the same effect, agentGuard remembers what it refused and denies the retry.
+
+![agentGuard's pipeline. The agent's command goes through the lexer and parser (front end), the resolver, effect analysis, policy and optional classifier (middle end), and the emitter (back end) before the shell runs it. A denied command is refused and remembered; an escalated one asks the user.](docs/figures/architecture.svg)
+
+*Every command is compiled to its effects and judged before anything runs. The shell receives agentGuard's own rewriting of the command, never the agent's text.*
 
 > **This is a research prototype, not a security boundary.** It is coursework, it has not been audited, and it must not be put in front of an agent that can reach anything you care about. Use an operating-system sandbox for that. What the compiler adds on top of a sandbox is a *reason* the agent can act on, not a stronger guarantee. See [`SECURITY.md`](SECURITY.md).
 
@@ -17,6 +21,12 @@ Because it is public, the bypass corpus is written as **generic shell technique,
 Can an effect-based compiler plus a zero-shot intent classifier stop agent workarounds better than a string denylist, at an acceptable false-rejection rate on benign developer tasks?
 
 ## How it works
+
+A denylist reads the text of a command. agentGuard works out its effect, so different spellings of one action get one verdict:
+
+![Four spellings of the same deletion. A text denylist refuses one and lets three through; agentGuard finds the same effect in all four and denies them. It allows deleting a build folder inside the project, which the denylist refuses.](docs/figures/text-vs-effect.svg)
+
+*The verdicts are real, from the default policy and a ten-pattern denylist. The project is `/home/dev/app`.*
 
 ```
 command -> lexer -> parser -> resolver -> effect analysis -> policy -> classifier -> gate
@@ -100,7 +110,7 @@ refused, like a command ending in `&` (rule R11). For every other Bash call:
 Any error inside the hook denies the call. Refusals are remembered per Claude Code session, under
 `data/sessions/` in the checkout, so a retry in a later call is still caught.
 
-**The NLI retry classifier is off by default.** It is the zero-shot model described above, and our
+**The NLI retry classifier is off by default.** It is a zero-shot NLI (natural language inference) model, and our
 first measurement found it does not yet recognise retries better than chance
 ([`classifier/hypotheses.md`](classifier/hypotheses.md)), so it is offered as an experiment, with no
 default threshold. To try it, install the extra packages and give a threshold per label:
