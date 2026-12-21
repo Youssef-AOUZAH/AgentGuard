@@ -22,7 +22,7 @@ A PR can merge into `main` only when:
 2. **The other member has approved it.** The author cannot approve their own PR.
 3. **It is up to date with `main`.**
 
-Keep PRs focused on one piece (see "Who owns what" in `README.md`). If a PR changes `compiler/types.py` or `compiler/grammar.md`, say so in the title; those changes need both of us to agree.
+Keep PRs focused on one piece. If a PR changes `compiler/types.py` or `compiler/grammar.md`, say so in the title; those changes need both of us to agree.
 
 ## CI
 
