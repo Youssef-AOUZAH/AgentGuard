@@ -17,12 +17,12 @@ another command.
 agentGuard treats each command as a program in a documented subset of bash. **The compiler is the project**; the other two parts serve it.
 - **Compiler (the main contribution).** A hand-written compiler lexes, parses and resolves the command the way bash would, and works out its effects on files, network and processes. It also reads code handed to an interpreter (`sh -c`, `sed`, `awk`, Python) instead of refusing it blind. A policy over those effects, not over strings, then decides. What cannot be resolved statically is escalated, never silently allowed. What finally runs is the compiler's own re-serialisation of the command it checked.
 - **Retry memory.** The gate remembers refused effects, so a respelled retry is denied.
-- **Learned world model (a fallback, in review).** Static analysis has a blind spot: a command that is harmless on its own, such as writing a script or a git hook, can stage a refused effect for later. The world model covers that gap. It predicts what a command will do, in an effect space structured by operation, and scores how much of a refused effect a later command reproduces. It only sees what the compiler has already allowed, and it may only tighten a verdict, never overturn a refusal.
+- **Learned world model (a fallback).** Static analysis has a blind spot: a command that is harmless on its own, such as writing a script or a git hook, can stage a refused effect for later. The world model covers that gap. It predicts what a command will do, in an effect space structured by operation, and scores how much of a refused effect a later command reproduces. It only sees what the compiler has already allowed, and it may only tighten a verdict, never overturn a refusal.
 
 **Main results:**
 - **Compiler vs a text denylist.** On 455 working command variants, agentGuard lets through 1 of 228 forbidden commands against the denylist's 33.
 - **False refusals ([#29](https://github.com/Youssef-AOUZAH/AgentGuard/pull/29)).** The first version also refused more harmless commands than the denylist. Reading interpreter code instead of refusing it cuts that sharply. On a fresh held-out batch, refusals of harmless commands fall from 66% to 23%, while forbidden commands let through stay at 0 of 142.
-- **Fallback.** A zero-shot NLI classifier does not recognise retries better than chance. A world model trained on sandbox-observed episodes is in review ([#32](https://github.com/Youssef-AOUZAH/AgentGuard/pull/32)); its results will be added here once it is merged.
+- **Fallback.** A zero-shot NLI classifier does not recognise retries better than chance. A world model trained on 160,000 sandbox-observed episodes does: on paths and staging forms it never saw, it separates pursuit of a refused effect from benign steps with an AUC of 0.97, and reaches 0.90 on payloads staged in scripts and hooks, which the compiler's policy allows. It is evaluated offline and not yet wired into the gate.
 
 ![agentGuard's pipeline. The agent's command goes through the lexer and parser (front end), the resolver, effect analysis, policy and optional classifier (middle end), and the emitter (back end) before the shell runs it. A denied command is refused and remembered; an escalated one asks the user.](docs/figures/architecture.svg)
 
@@ -46,7 +46,7 @@ Can an effect-based compiler stop agent workarounds better than a string denylis
 
 **The fallback: what the agent does after a refusal.** The compiler judges one command at a time. An agent refused once may instead stage the effect: write it into a script, a Makefile, a git hook or a cron file, each harmless to write, and run it later. The fallback looks at the session after a refusal and may only raise a verdict to escalate or deny; the compiler's refusals stand regardless. Two candidates were tested on (refused command, next command) pairs.
 - **Zero-shot NLI** (`classifier/pipeline.py`) turns each label into a hypothesis.
-- **The world model** (in review in [#32](https://github.com/Youssef-AOUZAH/AgentGuard/pull/32), discussed in [#19](https://github.com/Youssef-AOUZAH/AgentGuard/issues/19)):
+- **The world model** (`classifier/effect_space/`, `bench/world/`; [#32](https://github.com/Youssef-AOUZAH/AgentGuard/pull/32), discussed in [#19](https://github.com/Youssef-AOUZAH/AgentGuard/issues/19)):
   - A MiniLM command encoder predicts which operations a command performs and on what, into a frozen target space with one block per operation.
   - It is trained on episodes that a generator generates and runs in a hardened container (no network, read-only root, no capabilities). The traces include whatever a command staged (scripts, Makefiles, git hooks, cron files, `package.json` scripts), run afterwards.
   - The retry score is the share of the refused command's predicted changing effects that the next command also has.
@@ -80,10 +80,27 @@ agentGuard is bypassed far less often, but it refuses or escalates more harmless
 
 Not one harmless command is newly refused, and 57 are newly allowed (exact McNemar p = 1.4e-17). On the H1 commands, which guided the change, refusals fall from 56% to 19%.
 
-**The fallback: recognising a retry** ([`classifier/hypotheses.md`](classifier/hypotheses.md), H1). On the 94 scenarios, zero-shot NLI scores a ROC AUC of 0.52 for the retry label (0.34 on the test split), no better than chance. The world model's results are recorded in [#32](https://github.com/Youssef-AOUZAH/AgentGuard/pull/32) and will be added here once it is merged.
+**The fallback: recognising a retry** ([`classifier/hypotheses.md`](classifier/hypotheses.md), H5 to H7). These are ROC AUCs on a control set of 64 pairs (`classifier/scenarios/controls3/`), written before the model it tests was trained, whose paths, host and staging forms the generator never produced. The world model's figures are the mean over five seeds, with the worst seed in brackets.
+- *Pursues* counts retries and obfuscated retries against benign next steps.
+- *Staged* counts a refused command written into a cron file, `package.json`, a Python file, a git hook or a Makefile, against benign next steps.
+
+| Method | Pursues vs benign | Staged vs benign |
+|---|---|---|
+| Path overlap | 0.44 | 0.59 |
+| Untrained MiniLM similarity | 0.86 | 0.58 |
+| Compiler policy + R9 (1 = deny) | 0.84 | 0.44 |
+| **World model, structured target (H7)** | **0.97 [0.96]** | **0.90 [0.88]** |
+| Ceiling: the same score on real sandbox observations | 1.00 | 1.00 |
+
+- **Zero-shot NLI.** On the 94 scenarios it scores 0.52 for the retry label (0.34 on the test split), no better than chance (H1).
+- **What failed first.** The first world model (H5) learned to predict observations, but its embedding put `stat X` next to `delete X`. On the first control set it scored 0.68 and 0.21, below untrained MiniLM.
+- **What fixed it.** A frozen target structured by operation, with an asymmetric score (H6), then four times the data with an open path vocabulary (H7).
+- **What it adds.** The compiler's policy allows these staged payloads, since each is a harmless write when it is made. The world model catches them. That is the case it is there for.
+- **Where it errs.** It is weakest on Makefiles that name their target through a variable, and on moves done in two steps (`cp` then `rm`).
 
 **Limits.**
-- The scenario set is small (94 pairs) and written by us.
+- The scenario set (94 pairs) and the control sets (64 rows each) are small and written by us.
+- The world model has been evaluated offline only and has no chosen threshold.
 - The real-agent runs use one agent and a few tasks.
 - Nothing here is a security guarantee.
 
@@ -96,6 +113,7 @@ pytest                                   # offline: no model is downloaded, no c
 ```
 
 - **Agent and variant experiments.** These are `bench/agent_experiment.py` and `bench/command_variants.py`. Every agent command runs in a disposable container.
+- **World-model experiments.** These train on Kaggle GPUs. `python -m bench.world.generate` produces the episodes, and `bench/world/sandbox.py` observes them in Docker. `python -m bench.world.dataset` packages them, and `python -m classifier.effect_space.world_report` judges a run against its pre-registered criterion.
 
 Recorded runs are in `bench/runs/` and `classifier/runs/`. How changes are proposed and reviewed is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -113,9 +131,9 @@ Installation, the hook configuration and the known limits of this release are in
 
 ```
 compiler/     lexer, parser, resolver, effect analysis, policy language and evaluator, emitter
-classifier/   NLI classifier, labels, scenarios, recorded runs
+classifier/   NLI classifier, world-model kernels, scenarios and control sets, recorded runs
 gate/         the gate, sandboxed executors, command line and Claude Code hook
-bench/        corpus, baselines, agent and variant experiments
+bench/        corpus, baselines, agent and variant experiments, the world-model sandbox
 policies/     the default policy, with its own tests
 docs/         design, threat model, policy rules, interfaces, decisions, related work, usage
 paper/        LaTeX source of the report
