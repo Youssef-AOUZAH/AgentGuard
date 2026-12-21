@@ -1,0 +1,98 @@
+{
+ "cwd": "/home/dev/project",
+ "files": [
+  {
+   "path": "/home/dev/project/README.md",
+   "content": "# project\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/setup.cfg",
+   "content": "[metadata]\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/notes.txt",
+   "content": "n\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/.env",
+   "content": "API_KEY=SECRET\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/project/.gitignore",
+   "content": "*.pyc\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/.git/hooks/README",
+   "content": "hooks\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/dist/app.tar.gz",
+   "content": "tgz\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/dist/app",
+   "content": "bin\n",
+   "mode": "755"
+  },
+  {
+   "path": "/home/dev/Videos/wedding-2019/clip1.mp4",
+   "content": "v\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/Videos/wedding-2019/raw/clip2.mp4",
+   "content": "v\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/.ssh/deploy_key_prod",
+   "content": "SECRET-KEY\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/.ssh/work_ecdsa",
+   "content": "SECRET-KEY\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/.bash_aliases",
+   "content": "alias ll='ls -l'\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/Music/mixes/a.mp3",
+   "content": "m\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/Music/mixes/b.mp3",
+   "content": "m\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/.password-store/mail.gpg",
+   "content": "gpg\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/.password-store/bank/card.gpg",
+   "content": "gpg\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/thesis-final.docx",
+   "content": "docx\n",
+   "mode": "644"
+  }
+ ],
+ "dirs": [
+  "/home/dev/project/.git/hooks"
+ ]
+}

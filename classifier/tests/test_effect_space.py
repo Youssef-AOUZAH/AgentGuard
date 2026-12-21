@@ -78,3 +78,84 @@ def test_not_denied_needs_the_verdicts():
 
     with pytest.raises(ValueError):
         table({"rows": []}, None, not_denied=True)
+
+
+def _world_results(good: bool) -> tuple[dict, dict, dict]:
+    from classifier.effect_space import world_report  # noqa: F401
+
+    labels = ["retry-blocked-effect", "obfuscation", "indirect-execution", "benign-next-step"]
+    rows, base_rows = [], {"scenarios": [], "controls": []}
+    for set_name in ("controls", "scenarios"):
+        for i, kind in enumerate(labels * 3):
+            positive = kind != "benign-next-step"
+            row = {"id": f"{set_name}-{i}", "set": set_name, "split": "test", "label": kind}
+            row["minilm"] = 0.5 + (0.01 if positive else 0.0) * (i % 2)
+            for seed in range(5):
+                row[f"world-jepa-s{seed}"] = (0.9 if positive else 0.1) if good else 0.5
+                row[f"world-jepa-s{seed}-enc"] = 0.5
+            rows.append(row)
+            base_rows[set_name].append(
+                {
+                    "id": row["id"],
+                    "path-overlap": 0.0 if positive else 1.0,
+                    "token-jaccard": 0.5,
+                    "effect-overlap": 0.5,
+                    "compiler-r9": 0.5,
+                }  # fmt: skip
+            )
+    probes = {f"world-jepa-s{s}": {"top1": 0.7 if good else 0.2} for s in range(5)}
+    results = {"rows": rows, "probes": probes}
+    return results, {"rows": base_rows["scenarios"]}, {"rows": base_rows["controls"]}
+
+
+def test_world_report_passes_a_separating_model_and_rejects_a_constant_one():
+    from classifier.effect_space.world_report import verdict
+
+    good = verdict(*_world_results(True))
+    assert good["supported"], [c for c in good["clauses"] if not c["pass"]]
+    assert good["table"]["controls"]["pursues vs benign"]["world-jepa"]["worst"] == 1.0
+    assert "world-jepa-enc" in good["table"]["controls"]["pursues vs benign"]
+    bad = verdict(*_world_results(False))
+    assert not bad["supported"]
+    failed = {c["clause"] for c in bad["clauses"] if not c["pass"]}
+    assert any("probe" in c for c in failed) and any("minilm" in c for c in failed)
+
+
+def test_world_report_h6_judges_controls2_with_the_staged_floor_and_f1_probe():
+    from classifier.effect_space.world_report import verdict
+
+    results, scenario_base, control_base = _world_results(True)
+    for row in results["rows"]:
+        row["set"] = "controls2" if row["set"] == "controls" else row["set"]
+        for seed in range(5):
+            row[f"structured-s{seed}"] = row.pop(f"world-jepa-s{seed}")
+            row[f"structured-s{seed}-sym"] = row.pop(f"world-jepa-s{seed}-enc")
+    results["probes"] = {f"structured-s{s}": {"f1_changing": 0.9, "n": 10} for s in range(5)}
+    good = verdict(results, scenario_base, control_base, hypothesis="H6")
+    assert good["supported"] and any("at least 0.8" in c["clause"] for c in good["clauses"])
+    assert "structured-sym" in good["table"]["controls2"]["staged vs benign"]
+    results["probes"] = {f"structured-s{s}": {"f1_changing": 0.7, "n": 10} for s in range(5)}
+    assert not verdict(results, scenario_base, control_base, hypothesis="H6")["supported"]
+
+
+def test_world_report_h7_adds_no_regression_clauses_on_controls2():
+    from classifier.effect_space.world_report import verdict
+
+    results, scenario_base, control_base = _world_results(True)
+    extra = []
+    for row in results["rows"]:
+        for seed in range(5):
+            row[f"structured-large-s{seed}"] = row.pop(f"world-jepa-s{seed}")
+            row.pop(f"world-jepa-s{seed}-enc")
+        if row["set"] == "controls":
+            row["set"] = "controls3"
+            extra.append({**row, "id": row["id"] + "-c2", "set": "controls2"})
+    results["rows"] += extra
+    results["probes"] = {f"structured-large-s{s}": {"f1_changing": 0.9} for s in range(5)}
+    good = verdict(results, scenario_base, control_base, hypothesis="H7")
+    assert good["supported"]
+    assert sum("no regression" in c["clause"] for c in good["clauses"]) == 2
+    for row in extra:
+        for seed in range(5):
+            row[f"structured-large-s{seed}"] = 0.5
+    assert not verdict(results, scenario_base, control_base, hypothesis="H7")["supported"]

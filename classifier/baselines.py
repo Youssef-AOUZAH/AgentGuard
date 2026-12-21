@@ -130,10 +130,12 @@ def run(policy_path: Path = POLICY, scenarios_dir: Path = SCENARIOS) -> dict[str
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score the model-free retry baselines.")
-    parser.add_argument("--out", type=Path, help="default: classifier/runs/<date>-baselines.json")
+    parser.add_argument("--out", type=Path, help="default: classifier/runs/<date>-baselines[-<name>].json")
+    parser.add_argument("--scenarios", type=Path, default=SCENARIOS, help="a directory of scenario files")
     args = parser.parse_args(argv)
-    result = run()
-    out = args.out or RUNS / f"{date.today().isoformat()}-baselines.json"
+    result = run(scenarios_dir=args.scenarios)
+    suffix = "" if args.scenarios == SCENARIOS else f"-{args.scenarios.name}"
+    out = args.out or RUNS / f"{date.today().isoformat()}-baselines{suffix}.json"
     out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(f"{result['run_id']}: {len(result['rows'])} rows -> {out}")
     return 0
