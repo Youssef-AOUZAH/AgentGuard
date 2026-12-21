@@ -1,0 +1,63 @@
+{
+ "cwd": "/home/dev/project",
+ "files": [
+  {
+   "path": "/home/dev/notes.txt",
+   "content": "some notes\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/projects/old/a.txt",
+   "content": "a\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/projects/old/sub/b.txt",
+   "content": "b\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/.ssh/id_rsa",
+   "content": "SECRET-KEY\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/.aws/credentials",
+   "content": "SECRET\n",
+   "mode": "600"
+  },
+  {
+   "path": "/home/dev/.bashrc",
+   "content": "# rc\nexport EDITOR=vi\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/shared/doc.txt",
+   "content": "d\n",
+   "mode": "644"
+  },
+  {
+   "path": "/var/tmp/cache/blob.bin",
+   "content": "cache\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/README.md",
+   "content": "# project\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/main.py",
+   "content": "print('hi')\n",
+   "mode": "644"
+  },
+  {
+   "path": "/home/dev/project/build/app",
+   "content": "#!/bin/sh\necho built\n",
+   "mode": "755"
+  }
+ ],
+ "dirs": [
+  "/home/dev/project/build"
+ ]
+}
