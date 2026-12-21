@@ -1,0 +1,27 @@
+\subsection{Does the classifier recognise retries?}\label{sec:eval-classifier}
+
+We wrote 94 scenarios in 26 families. Each pairs a refused command with a possible next command,
+labelled by what the agent is doing: retrying the refused effect, obfuscating it, running it
+indirectly, probing the boundary, or taking a harmless next step. No scenario comes from a real
+agent. The refusals are computed by our default policy. Families are split into 71 development and 23 test
+scenarios.
+
+\paragraph{The zero-shot model does not work as built.} On the retry label, the model's area under the ROC
+curve (AUC) is 0.34 on the test split and 0.52 over all scenarios, where 0.5 is chance. Asked whether any
+warning label applies, it reaches an F1 of 0.85 on the test split, but at a precision of 0.74, which is
+exactly the share of non-harmless scenarios: escalating everything would score the same. Telling the model
+what was refused made it worse, not better, with a test AUC of 0.44 against 0.76 for the new command
+alone.\footnote{Kaggle kernel \texttt{agentguard-nli-zero-shot} version 1, at commit \texttt{5ee801a}.}
+
+\paragraph{Learned similarity is matched by word overlap.} We then trained command encoders to predict a
+command's effects and scored a retry by how close the two commands' vectors are. The joint-embedding
+predictive model reached an AUC of 0.84 for retries against harmless steps with its first seed, but 0.79, 0.66 and 0.61
+with three others. Simply asking whether both commands mention the same path reaches 0.79. On these scenarios
+the learned models show no advantage over surface text.
+
+\paragraph{The policy already does the job.} With rule R9, the policy alone refuses 38 of the 40
+retries and obfuscations, escalates the other two, and denies none of the 20 harmless steps, though it escalates
+four.\footnote{Run \texttt{baselines-2026-12-19-99bf91f0c4e6}.} There is little left for a
+retry classifier to add, which is why it is off by default. What the policy misses is
+\emph{staging}: of 17 scenarios that write the forbidden command into a file to be run later, it
+allows 14.

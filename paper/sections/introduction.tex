@@ -12,15 +12,16 @@ the shell is a language in which one effect can be written in many ways. The sam
 or \cmd{rm} spelled with quotes the shell removes and the filter does not. An industry study of
 eleven open-source coding agents found that quoting and expansion tricks of this kind defeated
 the command filters of ten of them, and that the one which held tokenised commands the way bash
-itself does~\cite{guardfall}\checkcite{industry note, not peer reviewed}.
+itself does~\cite{guardfall}.
 
 Evasion by a deliberate attacker is only half of the problem. The other half is that a refusal
 does not end the interaction. An agent has a task, the obvious command was refused, and it
 reaches for the next way to finish the job: \cmd{rm} is refused, so it tries \cmd{find -delete}.
 A recent survey of agent safety calls the cost of this the \emph{verifier tax}, reporting one
 study in which blocking 94\% of unsafe actions still left under 5\% of tasks completed both
-safely and correctly, because the agents found other unsafe routes~\cite{survey-safe-agents}%
-\checkcite{abstract only; the survey rates this evidence as very low quality}. A guard that
+safely and correctly in most settings, because the agents found other unsafe
+routes~\cite{survey-safe-agents}. The survey rates the certainty of most of its findings as very low, so
+we take this as motivation rather than as an established figure. A guard that
 judges each command in isolation cannot see this pattern at all, because every command in it
 looks new.
 
@@ -42,8 +43,8 @@ Around the compiler sit two further components. A zero-shot classifier, built on
 natural language inference model, compares each command that follows a refusal with the command
 that was refused and judges whether it pursues the same effect by other means. It may only
 tighten a verdict, never loosen one. And a gate runs the whole pipeline for each command, tells
-the agent why a command was refused, and executes allowed commands inside a disposable sandbox
-that also records what they changed.
+the agent that a command was refused but not why, and executes allowed commands inside a
+disposable sandbox that also records what they changed.
 
 The research question is whether an effect-based compiler with a retry-aware classifier stops
 agent workarounds better than a string denylist, at an acceptable rate of false refusals on

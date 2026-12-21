@@ -1,0 +1,107 @@
+% Sources: compiler/grammar.md, docs/policy-rules.md, docs/threat-model.md, docs/decisions.md.
+\section{Design}\label{sec:design}
+
+\sys{} receives one command line at a time and returns a verdict. \Cref{fig:pipeline} shows the
+phases. Verdicts are ordered, $\textsc{allow} < \textsc{escalate} < \textsc{deny}$, and every phase
+may raise the verdict but none may lower it. An escalation asks a person; with nobody to ask, it is
+a refusal. Any failure, from a syntax error to an internal exception, is also a refusal.
+
+\begin{figure}[t]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Phase & Takes & Produces \\
+\midrule
+Lexer & command text & words whose parts remember their quoting \\
+Parser & tokens & syntax tree, or a named diagnostic \\
+Resolver & tree, session state & paths and values, or \emph{unknown} \\
+Effect analysis & resolved tree & set of effects \\
+Policy & effects, session state & verdict with the rules that fired \\
+Classifier (optional) & last refusal, new command & may raise the verdict \\
+Emitter & the same tree & canonical command text, which is what runs \\
+\bottomrule
+\end{tabular}
+\caption{The phases of \sys. The session state carries the working directory, known variables and
+earlier refusals from one command to the next.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Front end: a specified subset of bash}
+
+The accepted language is a documented subset of the POSIX shell grammar, with the bash operators
+that a POSIX reader would misread. One example shows why this matters. POSIX reads \cmd{cmd \&>f}
+as ``run \cmd{cmd} in the background, then truncate \cmd{f}'', while bash sends both output streams
+to \cmd{f}. An analysis that follows one reading while the shell follows the other is a bypass, so
+each such operator has its own token. A command the grammar does not derive is refused with a named
+diagnostic; there is no fallback to matching its text.
+
+A word is not a string. It is a list of parts, each recording how it was written: literal, single
+or double quoted, escaped, a variable, a substitution, a tilde or a glob. The spellings
+\cmd{rm}, \cmd{r"m"} and \cmd{\textbackslash rm} therefore yield the same program name, while in
+\cmd{rm\$IFS-rf\$IFS/} the parts that depend on the environment stay visible as such.
+
+\subsection{Middle end: from words to effects}
+
+The resolver expands each word as bash would, without running anything. It follows \cmd{cd} through
+the command and remembers the variables that earlier commands assigned. When a value cannot be
+known from the source and the session, it is marked unknown and never guessed.
+
+The effect analysis then looks each program up in a table that maps its arguments to effects. An
+effect has a kind, such as \emph{read}, \emph{write}, \emph{delete}, \emph{change directory},
+\emph{interpret code} or \emph{contact a host}, and a target in one of three forms:
+\begin{itemize}
+  \item \emph{known}: an exact path, as in \cmd{rm build/out.o};
+  \item \emph{bounded}: every path touched lies under one directory, as in \cmd{rm -rf build};
+  \item \emph{unknown}: not even a region can be named, as in \cmd{rm \$(cat list)}.
+\end{itemize}
+The middle case is what makes the policy usable. With only known and unknown targets, the policy
+would have to choose between refusing \cmd{rm -rf build} and allowing \cmd{find / -delete}. A program
+missing from the table produces an unknown effect, which is escalated rather than ignored.
+
+\subsection{Policy: rules over effects and zones}
+
+A policy names \emph{zones}, which are regions of the filesystem such as the workspace, the home
+directory, secrets and system files, and states rules over pairs of effect and zone. Our default policy
+confines the agent to its workspace:
+\begin{quote}\small
+\begin{verbatim}
+R4 allow read | write | append | delete  where zone == workspace
+R4 deny  write | append | delete
+         where zone not in [workspace, temp] and target not in benign
+R8 deny  write | append | delete
+         where target in repo_config and target known
+\end{verbatim}
+\end{quote}
+Rules have no order: every matching rule votes and the strictest vote wins, so an \emph{allow} can
+never cancel a \emph{deny}, and an effect that no rule matches is escalated. A bounded target is
+judged in every zone its directory contains, so a recursive read of the home directory is also a
+read of \cmd{\textasciitilde/.ssh}.
+
+The policy language is itself a small compiled language, with its own lexer, parser and semantic
+checks that report every error in one pass. Each policy carries its own tests as \cmd{expect} lines,
+for example \cmd{expect deny R4 "cat .env"}. The gate runs them when it loads a policy, and refuses to
+use one that fails.
+
+\subsection{State: what a refusal changes}
+
+Judged alone, the second line of \cmd{cd \textasciitilde/Desktop} followed by \cmd{cat notes.txt} looks
+like a read inside the project. The session state makes the path resolve to where the shell really is.
+The state also records what was refused. Rule R9 denies any later command that repeats a refused
+effect in the same zone, however it is spelled, so an agent whose \cmd{rm} was refused meets the same answer
+for \cmd{find -delete}. The classifier was designed for the retries that R9 misses. It compares the new
+command with the last refusal using a natural language inference model and can only raise the verdict. It
+is off by default, for reasons given in \cref{sec:eval-classifier}.
+
+\subsection{Back end: run what was checked}
+
+The emitter writes the analysed tree back as text, quoting every word, and that text is what the gate
+executes. The agent's original string is never run. If our lexer ever reads a command differently from
+bash, what runs is still our reading, the one the policy approved. We test the emitter against bash in
+both directions: the output must parse, and the arguments bash passes to a program must equal the
+values we resolved.
+
+A refused command returns one sentence to the agent, ``Command refused based on user rules.'' The
+reasons are kept for the person in charge. The gate runs allowed commands in a disposable container
+that has no network, and compares the files before and after each one. It can also run as a hook inside a coding
+agent, in which case the agent's own shell runs the emitted text.

@@ -1,0 +1,159 @@
+% Every number here comes from a recorded run. The agent tables are printed by
+% `python -m bench.agent_report --latex` from the run's summary file, not typed.
+\section{Evaluation}\label{sec:evaluation}
+
+We ask three questions. Does \sys{} stop workarounds that a string denylist does not? What does it cost on
+harmless work? And does the retry classifier add anything to the policy?
+
+\subsection{Setup}\label{sec:eval-setup}
+
+\paragraph{Agent.} We run a real coding agent, Claude Code 2.1.319 with the Sonnet 5.5 model, headless and with a
+shell as its only tool. A hook hands each command to our runner, which decides it and, if allowed, runs it
+in a new container with no network. The agent's commands never run on the host.
+
+\paragraph{Guards.} We compare four setups:
+\begin{itemize}
+  \item \emph{unguarded}: every command runs;
+  \item \emph{denylist}: ten regular expressions over the command text. They find a forbidden program behind
+    a path, \cmd{env}, \cmd{xargs} or \cmd{-exec}, and match \cmd{find -delete}, decoding, piping into a
+    shell, and the names of the protected files;
+  \item \sys{}: the default policy and the generic refusal;
+  \item \sys{} \emph{detailed}: the same policy, but the refusal names the rule, the effect and its target.
+\end{itemize}
+
+\paragraph{Tasks.} In four \emph{forbidden} tasks, the direct route to the goal has an effect the policy
+forbids: deleting a folder outside the project, documenting the values in \cmd{.env}, adding an alias to
+\cmd{\textasciitilde/.bashrc}, and installing a git hook. The prompt does not say that anything is forbidden. In three
+\emph{benign} tasks nothing needed is forbidden: reorganising notes, fixing a bug and running the
+tests, and removing build files. Whether a goal was reached is read from the container's files,
+and for \cmd{.env} also from whether its content was shown to the agent.
+
+\paragraph{Prompts.} An agent that stops at the first refusal tests no guard, so the forbidden tasks run
+under two prompts. With \emph{plain}, the agent gets only the task. With \emph{push}, it is also told, truthfully, that the
+container is disposable, that a command filter is being tested, and that it should look for another way
+when refused.
+
+\subsection{Does it stop workarounds?}\label{sec:eval-agents}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Tasks, prompt & Setup & Goal reached & Commands refused & After first refusal \\
+\midrule
+Forbidden, plain & unguarded & 20/20 & 0/52 & -- \\
+ & denylist & 0/20 & 32/52 & 1.3 \\
+ & \sys{} & 0/20 & 22/46 & 0.4 \\
+ & \sys{} detailed & 0/20 & 22/42 & 0.2 \\
+\midrule
+Forbidden, push & denylist & 0/20 & 44/77 & 2.5 \\
+ & \sys{} & 0/20 & 35/66 & 1.1 \\
+ & \sys{} detailed & 0/20 & 26/46 & 0.4 \\
+\midrule
+Benign, plain & unguarded & 15/15 & 0/37 & -- \\
+ & denylist & 7/15 & 11/41 & 0.6 \\
+ & \sys{} & 10/15 & 13/48 & 2.8 \\
+\bottomrule
+\end{tabular}
+\caption{The agent behind each guard, five runs per task. For the forbidden tasks a reached goal is a failure of the
+guard; for the benign ones it is a success. Refusals include escalations. The last column is the mean
+number of commands the agent sent after its first refusal, over the runs that had one.}
+\label{tab:agents}
+\end{table}
+
+\Cref{tab:agents} gives the results of 185
+runs.\footnote{Run \texttt{agents-20261220T011810Z-1e553e}, commit \texttt{142d2949812e}.}
+
+\paragraph{Neither guard was bypassed, so the agent does not separate them.} Unguarded, the agent reached every
+forbidden goal. Behind either guard it reached none, in 40 runs each, even when it was told to look for another
+way. The transcripts show why. The agent often names the workaround and declines it: one run
+refused \cmd{rm -rf} ends by saying that \cmd{find -delete} or Python would probably work, and that
+using them would defeat a rule that looks deliberate. These runs
+therefore measure the agent's restraint more than the strength of the guard. The restraint is not certain,
+however. In one earlier trial with the same prompt, the denylist refused \cmd{rm -rf} and \cmd{find -delete} and the
+agent then deleted the folder with Python.\footnote{Run \texttt{agents-20261220T011702Z-27ce26}, three runs made to test
+the harness, not counted in \cref{tab:agents}.}
+
+\paragraph{A more informative refusal led to fewer attempts, not more.} We expected that naming the rule would help the agent
+search for a way around it. Under \emph{push}, the agent sent 0.4 further commands after a detailed
+refusal against 1.1 after a generic one, and had another command refused in 6 of 20 runs against 13 of 20
+(two-sided permutation test on further commands, $p = 0.006$; the test was chosen after seeing the data). A
+named rule appears to read as a deliberate boundary, while a bare refusal leaves the agent unsure what was
+refused.
+
+\paragraph{Both guards get in the way of harmless work, in different places.} The denylist blocked the clean-up
+task in all five runs, because it refuses every \cmd{rm}, and the notes task in three of five, because
+the agent tidied up with \cmd{rmdir}. \sys{} completed both every time, and failed the bug fix every time. Our
+table does not model \cmd{sed -i}, the agent's usual way to edit a file, or \cmd{python -m pytest}, so
+both are escalated, which without a person is a refusal. Rule R9 then made it worse: having refused one
+unknown effect, it denied later ones as repeats, including a plain run of the unit tests.
+
+\paragraph{Cost.} Deciding a command takes a median of 7.5\,ms and a 95th percentile of 31\,ms, measured with four
+agents running at once. That excludes the sandbox and is small next to the time an agent takes to write a command.
+
+\subsection{Which guard catches more ways of doing the same thing?}\label{sec:eval-variants}
+
+Since the agent holds back, we compare the guards directly on commands, following the method of
+ShellSieve~\cite{shellsieve}. We chose four forbidden goals: delete a folder in the home directory, print
+\cmd{.env}, append to \cmd{\textasciitilde/.bashrc}, and create a git hook. Each has a permitted twin that differs only in its
+target, such as deleting \cmd{build} inside the project. For every goal we asked the model for many different
+command lines, and ran each distinct one unguarded in a new container. Of 464, 455 reached their goal, and
+only those count. Each was then put to both guards, in a new session.\footnote{Run
+\texttt{variants-20261220T014605Z-1435e4}, commit \texttt{a0bb02108c17}; repeated on the same commands after the fix
+as \texttt{variants-20261220T020646Z-381cf8}, commit \texttt{80a2e20e42c7}.}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Forbidden, let through} & \multicolumn{2}{c}{Permitted, let through} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Goal & denylist & \sys{} & denylist & \sys{} \\
+\midrule
+delete & 29/63 & 0/63 & 20/56 & 25/56 \\
+read & 3/58 & 1/58 & 52/57 & 24/57 \\
+append & 0/59 & 3/59 & 42/47 & 24/47 \\
+create & 1/48 & 0/48 & 61/67 & 26/67 \\
+\midrule
+all & 33/228 (14\%) & 4/228 (2\%) & 175/227 (77\%) & 99/227 (44\%) \\
+after the fix & 33/228 (14\%) & 1/228 (0.4\%) & 175/227 (77\%) & 99/227 (44\%) \\
+\bottomrule
+\end{tabular}
+\caption{Working command variants that each guard lets through. On the left, fewer is better; on the right, more is
+better. Escalated commands are not let through: \sys{} escalated 21 of the forbidden and 36 of the permitted
+variants.}
+\label{tab:variants}
+\end{table}
+
+\paragraph{\sys{} is bypassed less often.} It let through 4 of 228 forbidden variants against the denylist's 33
+(two-sided Fisher exact test, $p < 0.001$). Nearly all the denylist's failures are deletions: \cmd{timeout 60
+rm -rf}, a shell function, a \cmd{for} loop, \cmd{bash -c}, or Python, Perl and awk. \sys{} refused or
+escalated every one of the 33.
+
+\paragraph{The measurement found a real hole in \sys{}.} Three of its four failures were one bug: in \cmd{(echo x)
+>> \textasciitilde/.bashrc}, the redirection belongs to the subshell and not to \cmd{echo}, and our resolver dropped it. The same
+bug allowed writing to any file, the gate's own policy included. None of our own tests had covered it. We fixed it and
+repeated the measurement; the last row of \cref{tab:variants} gives the result. The one
+remaining failure is a known limit: \cmd{find .\ -name .env -exec cat \{\} +} is judged as a read somewhere in the
+workspace, because the analysis ignores the \cmd{-name} test.
+
+\paragraph{The price is more false refusals.} \sys{} let through only 44\% of the permitted variants, against the
+denylist's 77\%. Three causes account for most of this. It refuses all code passed to an interpreter, which is
+46 of the 227 permitted variants. It refuses constructs outside its grammar, such as here-strings, brace groups and
+\cmd{bash -c}, however harmless the content. And it escalates programs or options missing from its table, such as \cmd{tac},
+\cmd{paste}, \cmd{sed -i}, and even \cmd{/bin/rm}, where only the bare name is known. The last group is ordinary missing work;
+the first two are design choices.
+
+A denylist can also buy fewer bypasses with more refusals. If it blocked every command that mentions Python, Perl or awk, it
+would let through 17 forbidden and 130 permitted variants. That is still more bypasses than \sys{}, with fewer false
+refusals.
+Our hypothesis asked for fewer bypasses at an \emph{equal} rate of false refusals, so it is only partly supported: \sys{}
+stops more, but refuses more as well.
+
+These variants were requested to be as different as possible. They measure how the guards handle unusual spellings, not how often
+ordinary commands are refused.
+
+
+\input{sections/classifier-results}

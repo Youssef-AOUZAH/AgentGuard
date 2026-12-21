@@ -1,81 +1,85 @@
-% Entries for papers and tools cited in the introduction and related work.
-% Authors, venues and titles marked "check" were taken from docs/related-work.md or from memory
-% and must be confirmed against the source before submission.
+% Titles and authors were checked against arXiv, Crossref and the repositories on 20 December 2026,
+% except Shill, which is from memory.
 
 @misc{care,
   title         = {{CARE}: Pre-Execution Command Verification for Shell-Executing {LLM} Agents},
-  author        = {Liu and others},
+  author        = {Liu, Yu and Zhang, Wenxiao and Yang, Zhiwei and Zhang, Zhongyi and Feng, Hanqi and Wang, Xinyu and Qiu, Peng and Liu, Yanbing and Poczos, Barnabas and Hong, Jin B.},
   year          = {2026},
   eprint        = {2607.21642},
   archivePrefix = {arXiv},
-  note          = {ISSRE 2026. Check: full author list}
+  note          = {arXiv:2607.21642}
 }
 
-@misc{cmdneedle,
-  title         = {{CmdNeedle} / {ShellSieve}},
+@misc{shellsieve,
+  title         = {One Goal, Many Commands: Characterizing Denylist Fragility in {AI} Agents},
+  author        = {Chen, Chuyang and Lin, Zhiqiang},
   year          = {2026},
   eprint        = {2606.15549},
   archivePrefix = {arXiv},
-  note          = {Check: exact title and authors}
+  note          = {arXiv:2606.15549}
 }
 
 @misc{yolo,
-  title         = {Don't Let {AI} Agents {YOLO} Your Files},
+  title         = {Don't Let {AI} Agents {YOLO} Your Files: Information and Control in Agent-Native Filesystems},
+  author        = {Zhong, Shawn Wanxiang and Liao, Junxuan and Liu, Jing and Zheng, Mai and Arpaci-Dusseau, Andrea C. and Arpaci-Dusseau, Remzi H.},
   year          = {2026},
   eprint        = {2604.13536},
   archivePrefix = {arXiv},
-  note          = {Check: authors}
+  note          = {arXiv:2604.13536}
 }
 
 @misc{redteam-agentic,
   title         = {Red-Teaming the Agentic Red-Team},
+  author        = {Pasquini, Dario and Bazyli, Michal and Fedynyshyn, Taras and Sorokin, Artem},
   year          = {2026},
   eprint        = {2606.24496},
   archivePrefix = {arXiv},
-  note          = {Check: authors}
+  note          = {arXiv:2606.24496}
 }
 
 @misc{survey-safe-agents,
   title         = {Toward Safe {LLM} Agents: A Survey of Specification, Verification, and Enforcement},
-  author        = {Dantas and Cordeiro and Nowroozi and Tihanyi},
+  author        = {Dantas, Pierre and Cordeiro, Lucas and Nowroozi, Ehsan and Tihanyi, Norbert},
   year          = {2026},
   eprint        = {2608.14590},
   archivePrefix = {arXiv},
-  note          = {Check: full author names}
+  note          = {arXiv:2608.14590}
 }
 
 @misc{guardfall,
-  title        = {{GuardFall}},
-  author       = {{Cloud Security Alliance}},
+  title        = {{AI} Coding Agents Vulnerability: {GuardFall} Shell Injection},
+  author       = {{Ben Simon}, Omer and {Adversa AI}},
   year         = {2026},
-  month        = jul,
-  howpublished = {Research note},
-  note         = {Industry disclosure, not peer reviewed. Check: exact title and URL}
+  month        = jun,
+  howpublished = {Industry disclosure, summarised by the Cloud Security Alliance, \url{https://labs.cloudsecurityalliance.org/research/csa-research-note-guardfall-ai-coding-agent-shell-injection/}},
+  note         = {Not peer reviewed}
 }
 
-@misc{permission-denied,
-  title         = {Permission Denied: Policy-Graded Evaluation of Coding Agents in Hardened Environments},
+@misc{hardening-tax,
+  title         = {The Hardening Tax: Policy-Graded Evaluation of Coding Agents under Enterprise Security Constraints},
+  author        = {Amar, Yair and Davidovich, Dotan and Rozencwajg, Hai and Hiltch, Or and Shwartz Ziv, Ravid},
   year          = {2026},
   eprint        = {2608.02670},
   archivePrefix = {arXiv},
-  note          = {Check: authors}
+  note          = {arXiv:2608.02670. Version 1 was titled \emph{Permission Denied}}
 }
 
 @misc{agentguard-trajectories,
   title         = {{AgentGuard}: Learning Execution Guardrails from Anomalous Coding-Agent Trajectories},
-  author        = {Dai and Wang},
+  author        = {Dai, Wuyang and Wang, Song},
   year          = {2026},
   eprint        = {2609.16287},
   archivePrefix = {arXiv},
-  note          = {Check: full author names}
+  note          = {arXiv:2609.16287}
 }
 
 @misc{clawguard,
-  title         = {{ClawGuard}},
+  title         = {{ClawGuard}: A Runtime Security Framework for Tool-Augmented {LLM} Agents Against Indirect Prompt Injection},
+  author        = {Zhao, Wei and Li, Zhe and Zhang, Peixin and Sun, Jun},
   year          = {2026},
   eprint        = {2604.11790},
   archivePrefix = {arXiv},
-  note          = {Check: full title and authors}
+  note          = {arXiv:2604.11790}
 }
 
 @misc{bashguard,
@@ -92,28 +96,33 @@
   note         = {Software}
 }
 
-@inproceedings{smoosh,
-  title     = {An Executable Formal Semantics for {POSIX} Shell},
-  author    = {Greenberg, Michael and Blatt, Austin J.},
-  booktitle = {Proceedings of the ACM on Programming Languages (POPL)},
-  year      = {2020},
-  note      = {Check: volume and pages}
+@article{smoosh,
+  title   = {Executable Formal Semantics for the {POSIX} Shell},
+  author  = {Greenberg, Michael and Blatt, Austin J.},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {4},
+  number  = {POPL},
+  pages   = {1--30},
+  year    = {2020},
+  doi     = {10.1145/3371111}
 }
 
 @inproceedings{morbig,
   title     = {Morbig: A Static Parser for {POSIX} Shell},
   author    = {R{\'e}gis-Gianas, Yann and Jeannerod, Nicolas and Treinen, Ralf},
-  booktitle = {Software Language Engineering (SLE)},
+  booktitle = {Proceedings of the 11th ACM SIGPLAN International Conference on Software Language Engineering},
+  pages     = {29--41},
   year      = {2018},
-  note      = {Check: venue and year}
+  doi       = {10.1145/3276604.3276615}
 }
 
 @inproceedings{pash,
   title     = {{PaSh}: Light-Touch Data-Parallel Shell Processing},
-  author    = {Vasilakis, Nikos and others},
-  booktitle = {European Conference on Computer Systems (EuroSys)},
+  author    = {Vasilakis, Nikos and Kallas, Konstantinos and Mamouras, Konstantinos and Benetopoulos, Achilles and Cvetkovi{\'c}, Lazar},
+  booktitle = {Proceedings of the Sixteenth European Conference on Computer Systems},
+  pages     = {49--66},
   year      = {2021},
-  note      = {Check: full author list}
+  doi       = {10.1145/3447786.3456228}
 }
 
 @inproceedings{shill,
@@ -124,8 +133,8 @@
 }
 
 @misc{try,
-  title        = {try: Inspect a Command's Effects Before Modifying Your Live System},
+  title        = {try: Inspect, Control, and Manipulate a Command's Effects Before Modifying Your Live System},
   author       = {{binpash}},
   howpublished = {\url{https://github.com/binpash/try}},
-  note         = {Software. Check: title as given in the repository}
+  note         = {Software}
 }
