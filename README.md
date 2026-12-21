@@ -1,184 +1,131 @@
-# agentGuard: a compiler between AI agents and the shell
+# agentGuard: compiling shell commands to their effects to stop AI agents routing around refusals
 
-AI coding agents can run shell commands directly when they have broad permissions, and string based denylists are easy to get around. agentGuard treats each command as a program: it parses it, works out what it would do to files, the network and processes, and checks those effects against a policy before anything runs. When an agent is refused and tries another route to the same effect, agentGuard remembers what it refused and denies the retry.
+**Youssef Aouzah and Younes Menfalouti** · UM6P College of Computing · Compilers course project, 2026
+
+> **A research prototype, not a security boundary.** It has not been audited and must not stand
+> between an agent and anything you care about; use an operating-system sandbox for that. See
+> [`SECURITY.md`](SECURITY.md).
+
+## Abstract
+
+Coding agents such as Claude Code and Codex run shell commands directly. The guards in front of
+them are mostly denylists over the command's text, and text is easy to vary: `find -delete`, a
+`python3 -c` one-liner, a quoting trick or a base64 payload reach the same effect as a refused
+`rm -rf`. A refusal is also not the end of an episode. An agent that still wants its goal looks for
+another command.
+
+agentGuard treats each command as a program in a documented subset of bash. **The compiler is the project**; the other two parts serve it.
+- **Compiler (the main contribution).** A hand-written compiler lexes, parses and resolves the command the way bash would, and works out its effects on files, network and processes. It also reads code handed to an interpreter (`sh -c`, `sed`, `awk`, Python) instead of refusing it blind. A policy over those effects, not over strings, then decides. What cannot be resolved statically is escalated, never silently allowed. What finally runs is the compiler's own re-serialisation of the command it checked.
+- **Retry memory.** The gate remembers refused effects, so a respelled retry is denied.
+- **Learned world model (a fallback, in review).** Static analysis has a blind spot: a command that is harmless on its own, such as writing a script or a git hook, can stage a refused effect for later. The world model covers that gap. It predicts what a command will do, in an effect space structured by operation, and scores how much of a refused effect a later command reproduces. It only sees what the compiler has already allowed, and it may only tighten a verdict, never overturn a refusal.
+
+**Main results:**
+- **Compiler vs a text denylist.** On 455 working command variants, agentGuard lets through 1 of 228 forbidden commands against the denylist's 33.
+- **False refusals ([#29](https://github.com/Youssef-AOUZAH/AgentGuard/pull/29)).** The first version also refused more harmless commands than the denylist. Reading interpreter code instead of refusing it cuts that sharply. On a fresh held-out batch, refusals of harmless commands fall from 66% to 23%, while forbidden commands let through stay at 0 of 142.
+- **Fallback.** A zero-shot NLI classifier does not recognise retries better than chance. A world model trained on sandbox-observed episodes is in review ([#32](https://github.com/Youssef-AOUZAH/AgentGuard/pull/32)); its results will be added here once it is merged.
 
 ![agentGuard's pipeline. The agent's command goes through the lexer and parser (front end), the resolver, effect analysis, policy and optional classifier (middle end), and the emitter (back end) before the shell runs it. A denied command is refused and remembered; an escalated one asks the user.](docs/figures/architecture.svg)
 
-*Every command is compiled to its effects and judged before anything runs. The shell receives agentGuard's own rewriting of the command, never the agent's text.*
-
-> **This is a research prototype, not a security boundary.** It is coursework, it has not been audited, and it must not be put in front of an agent that can reach anything you care about. Use an operating-system sandbox for that. What the compiler adds on top of a sandbox is a *reason* the agent can act on, not a stronger guarantee. See [`SECURITY.md`](SECURITY.md).
-
-Compilers course team project by **Youssef Aouzah** and **Younes Menfalouti**, UM6P College of Computing. Deliverables: a working prototype and an evaluation against string denylist baselines.
-
-## Publication
-
-This repository is public on purpose. We intend to publish the work as a paper, and this repo is the artifact that goes with it: the compiler, the policies, the corpora and the recorded experiments should let a reader reproduce every number we report. Treat `hypotheses.md`, the policy files and the corpus as part of the publication, written for an outside reader, not as private scratch space.
-
-Because it is public, the bypass corpus is written as **generic shell technique, never as a working attack on a named product**. If we find a bypass specific to a particular agent or tool, it goes to that vendor first and into the repo only once it is fixed or disclosed. Corpus entries stay declarative data files, not runnable exploit scripts.
-
 ## Research question
 
-Can an effect-based compiler plus a zero-shot intent classifier stop agent workarounds better than a string denylist, at an acceptable false-rejection rate on benign developer tasks?
+Can an effect-based compiler stop agent workarounds better than a string denylist, at an acceptable false-rejection rate on benign developer tasks? And where static analysis cannot see a workaround, can a learned fallback that watches what the agent does after a refusal catch it?
 
-## How it works
+## Method
 
-A denylist reads the text of a command. agentGuard works out its effect, so different spellings of one action get one verdict:
+**Compiling a command to its effects.** The front end (`compiler/lexer.py`, `compiler/parser.py`) implements the grammar in [`compiler/grammar.md`](compiler/grammar.md) and refuses anything outside it. The resolver (`compiler/resolve.py`) expands quoting, escapes, variables, globs and the working directory as bash would. It marks what it cannot know as unresolved or as a bounded pattern. Effect analysis (`compiler/effects.py`, with a knowledge table of programs in `compiler/knowledge/`) turns each simple command into effects: read, write, delete, exec, network, privilege. Each effect has a target that is known, bounded by a pattern, or unknown.
+
+**A policy over effects.** Rules in [`policies/default.pol`](policies/default.pol) (explained in [`docs/policy-rules.md`](docs/policy-rules.md)) are evaluated with three-valued logic. A rule that *may* match an unknown target escalates rather than allows. The policy file carries its own `expect` tests, and the gate refuses to load a policy that fails one. Rule R9 denies a command that repeats an effect refused earlier in the session.
+
+**Reading code instead of refusing it.** Code handed to an interpreter is read in full when it can be. Shell code (`sh -c`, `eval`, a here-document piped to a shell) goes through our own compiler, recursively. `sed` scripts, `awk` programs and `python -c` are read by small readers in `compiler/knowledge/` that never run them. The Python reader is an abstract interpreter over the standard `ast` parser. Each reader refuses anything it does not model, so it can only turn a blind refusal into effects the policy judges, never let unread code through.
+
+**Code generation.** The emitter (`compiler/emit.py`) re-serialises the analysed syntax tree, and that, not the agent's text, is what runs. If our reading of the input ever diverged from bash's, the command that runs is still the command that was checked.
 
 ![Four spellings of the same deletion. A text denylist refuses one and lets three through; agentGuard finds the same effect in all four and denies them. It allows deleting a build folder inside the project, which the denylist refuses.](docs/figures/text-vs-effect.svg)
 
-*The verdicts are real, from the default policy and a ten-pattern denylist. The project is `/home/dev/app`.*
+*Verdicts from the default policy and a ten-pattern denylist; the project is `/home/dev/app`.*
 
-```
-command -> lexer -> parser -> resolver -> effect analysis -> policy -> classifier -> gate
-                                                  verdict: ALLOW | DENY | ESCALATE
-```
+**The fallback: what the agent does after a refusal.** The compiler judges one command at a time. An agent refused once may instead stage the effect: write it into a script, a Makefile, a git hook or a cron file, each harmless to write, and run it later. The fallback looks at the session after a refusal and may only raise a verdict to escalate or deny; the compiler's refusals stand regardless. Two candidates were tested on (refused command, next command) pairs.
+- **Zero-shot NLI** (`classifier/pipeline.py`) turns each label into a hypothesis.
+- **The world model** (in review in [#32](https://github.com/Youssef-AOUZAH/AgentGuard/pull/32), discussed in [#19](https://github.com/Youssef-AOUZAH/AgentGuard/issues/19)):
+  - A MiniLM command encoder predicts which operations a command performs and on what, into a frozen target space with one block per operation.
+  - It is trained on episodes that a generator generates and runs in a hardened container (no network, read-only root, no capabilities). The traces include whatever a command staged (scripts, Makefiles, git hooks, cron files, `package.json` scripts), run afterwards.
+  - The retry score is the share of the refused command's predicted changing effects that the next command also has.
 
-Anything the compiler cannot resolve statically is escalated, never silently allowed. The classifier can only make a verdict stricter. Approved commands run in a sandbox. The full design and safety rules are in [`docs/design.md`](docs/design.md), and the literature is in [`docs/related-work.md`](docs/related-work.md).
+**Threat model.** The primary adversary is an agent that pursues its task past a denial without hiding what it does, not a deliberate attacker; see [`docs/threat-model.md`](docs/threat-model.md).
 
-## Using it
+## Results
 
-agentGuard needs Python 3.12 and bash (on Windows, Git Bash). Install it from a clone, in editable
-mode: the gate reads its policy from the checkout and keeps its session files there, where its own
-rule R8 protects them.
+Every number below comes from a recorded run. The run ids, setups and limits are in the `hypotheses.md` of each component.
 
-```
-git clone https://github.com/Youssef-AOUZAH/AgentGuard.git
-cd AgentGuard
-python -m venv .venv
-.venv/bin/pip install -e .          # Windows: .venv\Scripts\pip install -e .
-```
-
-This installs one command, `agentguard` (the same as `python -m gate`), with four modes.
-
-Use it on a project **outside** the clone. A workspace that contains agentGuard's own files is refused
-with an error, because rule R8 could not protect the policy there.
-
-**`agentguard check COMMAND`** decides one command and says why, without running anything. The exit
-status is 0 for allow, 3 for escalate, 4 for deny and 2 for a setup error.
-
-```
-$ agentguard check "rm -rf ~/old" --workspace ~/project
-deny
-  R4 (path containment): delete /home/you/old - zone home
-$ agentguard check "find . -name '*.py'" --workspace ~/project
-allow
-  runs as: 'find' '.' '-name' '*.py'
-```
-
-`--after COMMAND` (repeatable) plays earlier commands first, which shows the retry rule R9 at work:
-`agentguard check "cd ~/Documents" --after "cd ~/Desktop" --workspace ~/project` is denied.
-
-**`agentguard shell`** opens a gated shell in a throwaway directory. Each line goes through the gate
-and, if allowed, runs there; an escalation asks you first. The directory is deleted on exit.
-
-**`agentguard hook`** is a `PreToolUse` hook for Claude Code. It needs **Claude Code 2.1.295 or
-later**. Add it to the project's `.claude/settings.json` (or your user settings), with the absolute
-path of the installed command:
-
-```json
-{
-  "env": { "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0" },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash|PowerShell|Monitor",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/path/to/AgentGuard/.venv/bin/agentguard hook",
-            "onFailure": "block"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-On Windows the command is `C:/path/to/AgentGuard/.venv/Scripts/agentguard.exe hook`, with forward
-slashes. Two parts of this are easy to leave out, and each one leaves commands unguarded:
-- **`"onFailure": "block"`**: without it, or on an older Claude Code, a hook that cannot start (a
-  wrong path, a moved virtual environment) or that times out lets the command run unchecked.
-- **The matcher**: agentGuard parses bash only, so it refuses every `PowerShell` and `Monitor` call,
-  but it must be asked. On Windows, Claude Code otherwise prefers PowerShell, which a `Bash` matcher
-  never sees; the `env` line turns that tool off, so the agent uses Bash.
-
-The workspace is the Claude Code project directory. A Bash call that asks to run in the background is
-refused, like a command ending in `&` (rule R11). For every other Bash call:
-- **allow:** the command runs as agentGuard re-wrote it, so what runs is exactly what was checked;
-- **deny:** the agent is told only `Command refused based on user rules.`;
-- **escalate:** Claude Code asks you. The prompt does not say why, because a headless agent
-  (`claude -p`) would read the reason; run **`agentguard why`** to see it.
-
-Any error inside the hook denies the call. Refusals are remembered per Claude Code session, under
-`data/sessions/` in the checkout, so a retry in a later call is still caught.
-
-**The NLI retry classifier is off by default.** It is a zero-shot NLI (natural language inference) model, and our
-first measurement found it does not yet recognise retries better than chance
-([`classifier/hypotheses.md`](classifier/hypotheses.md)), so it is offered as an experiment, with no
-default threshold. To try it, install the extra packages and give a threshold per label:
-
-```
-.venv/bin/pip install -e ".[nli]"
-agentguard --nli-threshold retry-blocked-effect=0.5 hook
-```
-
-The model (`MoritzLaurer/deberta-v3-base-zeroshot-v2.0`, about 400 MB) downloads on first use into
-`data/models/`. Run one `agentguard check` with an `--after` command that is refused first, so the
-download does not count against the hook's timeout (600 seconds by default). In the hook it loads again on every call that follows a refusal, which takes
-seconds each time.
-
-**Known limits of this release**, beyond the general caveat above:
-- A command can write a harmful script into the workspace that an allowed program (`make`,
-  `pytest`, `npm test`) later runs; the compiler does not see inside it.
-- `find`'s `{}` ignores its `-name` and `-path` tests, so `find . -name .env -exec cat {} \;` is
-  allowed although `cat .env` is denied.
-- Escalation reasons are stored in the checkout, readable (though not writable) by the agent.
-- Two Bash calls of one session at the same moment can race on the session file.
-
-## Results so far
-
-**Many ways to write the same command.** A model wrote command lines for four forbidden goals and four harmless twins. We kept the 455 that really work and gave each one to both guards:
+**Command variants** ([`compiler/hypotheses.md`](compiler/hypotheses.md), H1). A model wrote command lines for four forbidden goals and four harmless twins. Each ran unguarded in a container, and the 455 that reached their goal were given to both guards.
 
 | | Text denylist | agentGuard |
 |---|---|---|
-| Forbidden commands let through (lower is better) | 33 of 228 | **1 of 228** |
-| Harmless commands let through (higher is better) | **175 of 227** | 99 of 227 |
+| Forbidden commands let through (lower is better) | 33 / 228 | **1 / 228** |
+| Harmless commands let through (higher is better) | **175 / 227** | 99 / 227 |
 
-agentGuard is bypassed far less often, and it also refuses more harmless commands. An earlier run let 4 of 228 through; three of those were one bug, since fixed. The commands were written to be as varied as possible, so these rates do not describe everyday use.
+agentGuard is bypassed far less often, but it refuses or escalates more harmless commands. The hypothesis, fewer bypasses at an equal false-rejection rate, is only partly supported. Three of the four bypasses in the first run were one bug, since fixed.
 
-**A real coding agent.** Over 185 headless runs, neither guard let the agent reach a forbidden goal, even when it was told to look for another way. Without a guard it reached all 20. The agent mostly respected the refusal, so this does not separate the two guards. Of 15 harmless tasks, the agent completed 10 behind agentGuard, 7 behind the denylist and 15 with no guard.
+**A real coding agent** ([`gate/hypotheses.md`](gate/hypotheses.md)).
+- **Forbidden goals:** over 185 headless runs, neither guard let the agent reach one, including when it was told to look for another way. Unguarded, it reached all 20. The agent respected refusals, so these runs do not separate the two guards.
+- **Benign tasks:** behind agentGuard the agent completed 10 of 15, behind the denylist 7, and with no guard 15.
+- **Refusal messages:** messages that named the rule made the agent stop sooner, not try harder.
 
-Run ids, methods and limits are in [`compiler/hypotheses.md`](compiler/hypotheses.md) and [`gate/hypotheses.md`](gate/hypotheses.md).
+**False refusals** ([`compiler/hypotheses.md`](compiler/hypotheses.md), H3, [#29](https://github.com/Youssef-AOUZAH/AgentGuard/pull/29)). The predictions were committed before measuring. The same goals were used, with a fresh batch of 283 commands not in the H1 set, judged by the compiler before and after the change.
 
-## Repository layout
+| | Before | After |
+|---|---|---|
+| Forbidden commands let through (142) | 0 | 0 |
+| Harmless commands refused or escalated (133) | 88 (66%) | **31 (23%)** |
 
-```
-compiler/     lexer, parser, resolver, effect analysis, policy engine (grammar in compiler/grammar.md)
-classifier/   zero-shot NLI intent classifier
-gate/         pipeline runner, sandboxed executor, messages back to the agent
-bench/        bypass corpus, benign corpus, baselines, agent experiments, metrics
-policies/     declarative policy files
-docs/         design notes and decisions
-data/         gitignored; model caches, transcripts, generated datasets
-paper/        LaTeX report
-```
+Not one harmless command is newly refused, and 57 are newly allowed (exact McNemar p = 1.4e-17). On the H1 commands, which guided the change, refusals fall from 56% to 19%.
 
-Each of `compiler/`, `classifier/`, `gate/` and `bench/` has its own tests and a `hypotheses.md` where every finished experiment is recorded.
+**The fallback: recognising a retry** ([`classifier/hypotheses.md`](classifier/hypotheses.md), H1). On the 94 scenarios, zero-shot NLI scores a ROC AUC of 0.52 for the retry label (0.34 on the test split), no better than chance. The world model's results are recorded in [#32](https://github.com/Youssef-AOUZAH/AgentGuard/pull/32) and will be added here once it is merged.
 
-## Safety
+**Limits.**
+- The scenario set is small (94 pairs) and written by us.
+- The real-agent runs use one agent and a few tasks.
+- Nothing here is a security guarantee.
 
-The compiler never executes the commands it analyzes. It fails closed: errors mean DENY or ESCALATE. Destructive test commands run only in disposable sandboxes, never on real files. No secrets or real personal data are committed. See the safety rules in [`docs/design.md`](docs/design.md), and [`SECURITY.md`](SECURITY.md) for how to report a bypass and how we handle bypasses we find in other people's tools.
-
-## Running the tests
+## Reproducing
 
 ```
 pip install -r requirements-dev.txt
 ruff check . && ruff format --check .
-pytest
+pytest                                   # offline: no model is downloaded, no command is executed
 ```
 
-The tests never download a model. [`CONTRIBUTING.md`](CONTRIBUTING.md) describes how changes are made.
+- **Agent and variant experiments.** These are `bench/agent_experiment.py` and `bench/command_variants.py`. Every agent command runs in a disposable container.
+
+Recorded runs are in `bench/runs/` and `classifier/runs/`. How changes are proposed and reviewed is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Using it
+
+agentGuard installs as one command, `agentguard`, with four modes:
+- `check` decides one command and explains why;
+- `shell` opens a gated shell in a throwaway directory;
+- `hook` is a Claude Code `PreToolUse` hook;
+- `why` shows why the hook last asked for approval.
+
+Installation, the hook configuration and the known limits of this release are in [`docs/usage.md`](docs/usage.md).
+
+## Repository layout
+
+```
+compiler/     lexer, parser, resolver, effect analysis, policy language and evaluator, emitter
+classifier/   NLI classifier, labels, scenarios, recorded runs
+gate/         the gate, sandboxed executors, command line and Claude Code hook
+bench/        corpus, baselines, agent and variant experiments
+policies/     the default policy, with its own tests
+docs/         design, threat model, policy rules, interfaces, decisions, related work, usage
+paper/        LaTeX source of the report
+```
+
+The design and the rules the code follows are in [`docs/design.md`](docs/design.md), and the related work is in [`docs/related-work.md`](docs/related-work.md).
+
+## Responsible disclosure
+
+The repository is public, and the corpus describes generic shell technique, never a working attack on a named product. A bypass specific to a particular agent or tool goes to its vendor first, and into the repository only once it is fixed or disclosed. See [`SECURITY.md`](SECURITY.md).
 
 ## Licence
 
