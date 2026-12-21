@@ -60,6 +60,82 @@ entry("diff", opts=_o("uqrNawiBbEty", "U", long={"unified": "U", "brief": "q", "
 entry("stat", "file", "md5sum", "sha1sum", "sha256sum", "cmp", "comm", opts=_o("Lb", "c"))(
     lambda n, p: _reads(p)
 )
+# Filters that read their operands and write only to their output. Options that take an
+# optional, glued value (`od -w`, `pr -e`) are left out on purpose: our option parser would take
+# the next word as the value, and the file it names would go unread.
+entry("tac", opts=_o("br", "s", long={"before": "b", "regex": "r", "separator": "s"}))(lambda n, p: _reads(p))
+entry("rev")(lambda name, args: [OnPath(READ, a) for a in args])
+entry(
+    "nl",
+    opts=_o("p", "bdfhilnsvw", long={"body-numbering": "b", "number-separator": "s", "number-width": "w"}),
+)(lambda n, p: _reads(p))
+entry(
+    "od", opts=_o("bcdfilosvx", "AjNtS", long={"address-radix": "A", "skip-bytes": "j", "read-bytes": "N"})
+)(lambda n, p: _reads(p))
+entry(
+    "pr", opts=_o("tTdFrmJ", "lhoNW", numeric=True, long={"length": "l", "header": "h", "omit-header": "t"})
+)(lambda n, p: _reads(p))
+entry("fold", opts=_o("bs", "w", long={"bytes": "b", "spaces": "s", "width": "w"}))(lambda n, p: _reads(p))
+entry("paste", opts=_o("sz", "d", long={"serial": "s", "delimiters": "d"}))(lambda n, p: _reads(p))
+entry("base64", "base32", opts=_o("di", "w", long={"decode": "d", "ignore-garbage": "i", "wrap": "w"}))(
+    lambda n, p: _reads(p)
+)
+entry("expand", "unexpand", opts=_o("ai", "t", long={"tabs": "t", "initial": "i", "all": "a"}))(
+    lambda n, p: _reads(p)
+)
+entry("more", "zcat", opts=_o("fq"))(lambda n, p: _reads(p))
+entry("unlink")(lambda name, args: [OnPath(DELETE, a) for a in args[:1]])
+
+
+@entry(
+    "split",
+    opts=Opts(
+        "dex",
+        "abClnt",
+        {"bytes": "b", "lines": "l", "number": "n", "suffix-length": "a", "numeric-suffixes": "d"},
+        dangerous={"o": WRITE},
+    ),
+)
+def _split(name: str, p: Parsed) -> list[Want]:
+    """`split [INPUT [PREFIX]]` writes PREFIXaa, PREFIXab... (`--filter` is not modelled: it runs a
+    shell command)."""
+    source = p.operands[:1]
+    prefix = p.operands[1] if len(p.operands) > 1 else Field("x")
+    wants: list[Want] = [OnPath(READ, a) for a in source if not (isinstance(a, Field) and a.text == "-")]
+    if isinstance(prefix, Unresolved):
+        return [*wants, OnPath(WRITE, prefix)]
+    glob_at = prefix.glob_at if prefix.is_pattern else len(prefix.text)
+    return [*wants, OnPath(WRITE, Field(prefix.text + "*", glob_at))]
+
+
+@entry(
+    "install",
+    opts=Opts(
+        "bcCdDpTv",
+        "gmotS",
+        {"directory": "d", "mode": "m", "owner": "o", "group": "g", "target-directory": "t", "verbose": "v"},
+        dangerous={"t": WRITE, "o": PRIV, "g": PRIV},
+    ),
+)
+def _install(name: str, p: Parsed) -> list[Want]:
+    """install copies like cp and sets a mode, 0755 unless `-m` says otherwise. Granting execute
+    is a privilege change for `chmod` (R5), so it is for install too; `-o` and `-g` change owner."""
+    modes = p.values("m")
+    mode = modes[-1] if modes else Field("755")
+    grants = isinstance(mode, Unresolved) or mode.is_pattern or bool(_PRIV_MODE.search(mode.text))
+    kind = PRIV if grants or p.has("o", "g") else WRITE
+    if p.has("d"):
+        return [OnPath(kind, a) for a in p.operands]
+    targets = p.values("t")
+    sources = p.operands if targets else p.operands[:-1]
+    dest = targets[0] if targets else (p.operands[-1] if p.operands else None)
+    if dest is None or not sources:
+        return []
+    wants: list[Want] = [OnPath(READ, a) for a in sources]
+    placed = _placed(tuple(sources), dest, bool(targets) or len(sources) > 1, p.has("T"), False)
+    return wants + [OnPath(kind, w.arg) if isinstance(w, OnPath) else w for w in placed]
+
+
 entry("du", opts=_o("ahcsxLk", "d", long={"max-depth": "d", "summarize": "s", "human-readable": "h"}))(
     lambda name, p: _reads(p, recursive=True, default=HERE)
 )

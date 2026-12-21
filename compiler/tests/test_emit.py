@@ -25,6 +25,9 @@ from compiler.lexer import is_name
 from compiler.parser import parse_source
 from compiler.syntax import (
     AndOr,
+    BraceGroup,
+    ForClause,
+    IfClause,
     LexError,
     ParseError,
     PartKind,
@@ -34,6 +37,8 @@ from compiler.syntax import (
     SimpleCommand,
     Statement,
     Subshell,
+    WhileClause,
+    bodies,
     simple_commands,
 )
 
@@ -78,6 +83,19 @@ def shape(node):
             tuple(shape(s) for s in node.body),
             tuple(redirect_shape(r) for r in node.redirects),
         )
+    if isinstance(node, (BraceGroup, IfClause, WhileClause, ForClause)):
+        lists = tuple(tuple(shape(s) for s in body) for body in bodies(node))
+        extra = ()
+        if isinstance(node, IfClause):
+            extra = (len(node.branches), node.else_body is not None)
+        elif isinstance(node, WhileClause):
+            extra = (node.until,)
+        elif isinstance(node, ForClause):
+            extra = (
+                node.name,
+                None if node.items is None else tuple(word_shape(w.parts) for w in node.items),
+            )
+        return (type(node).__name__, extra, lists, tuple(redirect_shape(r) for r in node.redirects))
     raise TypeError(node)
 
 
@@ -105,8 +123,8 @@ def word_shape(parts):
             for child in part.parts:
                 add(child, True)
             return
-        if part.kind is PartKind.CMD_SUBST:
-            items.append(("subst", shape(part.script), quoted))
+        if part.kind in (PartKind.CMD_SUBST, PartKind.PROC_SUBST):
+            items.append((part.kind, part.raw[0], shape(part.script), quoted))
         elif part.kind is PartKind.PARAM_EXP:
             name = part.raw[2:-1] if part.raw.startswith("${") else part.raw[1:]
             items.append(("param", name if is_name(name) else part.raw, quoted))
@@ -115,7 +133,7 @@ def word_shape(parts):
 
     for part in parts:
         add(part, False)
-    may_vanish = not any(p.is_known or p.kind is PartKind.DQUOTED for p in parts)
+    may_vanish = not any(p.is_known or p.kind in (PartKind.DQUOTED, PartKind.PROC_SUBST) for p in parts)
     return (tuple(items), may_vanish)
 
 
@@ -267,6 +285,22 @@ _FRAGMENTS = [
     "#c",
     "é",
     "( a )",
+    "{",
+    "}",
+    "if",
+    "then",
+    "elif",
+    "else",
+    "fi",
+    "while",
+    "until",
+    "do",
+    "done",
+    "for x in",
+    "<(ls)",
+    ">(cat)",
+    "<<<",
+    "<<< 'w'",
 ]
 _shell_shaped = st.lists(st.sampled_from(_FRAGMENTS), max_size=12).map(" ".join)
 
@@ -353,6 +387,9 @@ _ORACLE_WORDS = [
     "$(printf hi)",
     "\"$(printf 'a  b')\"",
     "$((2+3))",
+    "<(true)",
+    "a<(true)b",
+    "\"$'a'\"",
 ]
 
 
@@ -402,6 +439,21 @@ _COMMANDS = [
     "P=~/a:~/b cmd ~/x of=~/y",
     ">out.txt",
     "x=",
+    "{ cd /tmp; ls; } > out",
+    "{ sleep 1 & }",
+    "if a; then b; elif c; then d; else e; fi 2>/dev/null",
+    "while read -r l; do echo $l; done < f",
+    "until a; do b & done",
+    "for x in a 'b c' *.txt; do echo $x; done",
+    "for x; do echo $x; done",
+    "for x in; do echo; done",
+    'cat <<< "$x y"',
+    "diff <(sort a) <(sort b)",
+    "cat < <(ls)",
+    "tee >(cat) a<(true)b",
+    "{ cat <<'EOF'; }\nbody\nEOF\n",
+    "if true; then cat <<'EOF'\nbody\nEOF\nfi",
+    "for f in a; do { if x; then break; fi; }; done | wc -l",
 ]
 
 
@@ -420,3 +472,33 @@ def _bash_parses(src: str) -> bool:
 def test_bash_accepts_every_emitted_command(src):
     out = canonical(src)
     assert _bash_parses(out), f"bash -n rejects {out!r}"
+
+
+# --------------------------------------------------------------------------- compound commands run alike
+
+# Commands that only print, run by bash as written and as emitted, in an empty temporary
+# directory: the same output means the emitter kept the structure. Nothing here touches a file.
+_COMPOUND_RUNS = [
+    "{ echo a; echo b; } | cat",
+    "if false; then echo no; elif true; then echo yes; else echo else; fi",
+    "x=0; while [ $x != 3 ]; do echo $x; x=$((x+1)); done",
+    "x=0; until [ $x = 2 ]; do echo $x; x=$((x+1)); done",
+    "for v in a 'b c' d; do echo \"[$v]\"; done",
+    "for v in 1 2 3; do if [ $v = 2 ]; then continue; fi; echo $v; done",
+    "for v in 1 2 3; do echo $v; break; done; echo after",
+    "cat <<< 'here string'",
+    "cat <(echo from-a-pipe)",
+    "echo a<(true)b",
+    "{ cd / ; pwd; }; pwd",
+]
+
+
+@needs_bash
+@pytest.mark.parametrize("src", _COMPOUND_RUNS)
+def test_emitted_compound_command_prints_the_same(src, tmp_path):
+    def run(text: str) -> bytes:
+        return subprocess.run(
+            [BASH, "--noprofile", "--norc", "-s"], input=text.encode(), capture_output=True, cwd=tmp_path
+        ).stdout
+
+    assert run(canonical(src)) == run(src)

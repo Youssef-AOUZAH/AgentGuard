@@ -71,7 +71,30 @@ class AtHome:
     rest: str = ""
 
 
-Want = OnPath | OnTarget | Run | AtHome
+@dataclass(frozen=True, slots=True)
+class Inline:
+    """Shell code given as text, `bash -c CODE ARG0 ARG1...` or `eval WORDS`: the effect analysis
+    parses and resolves it with our own compiler, in the same working directory, and reports what
+    it does. `language` is `bash`, `sh` or `python`; `positional` are `$0`, `$1`... . Code it
+    cannot read in full is R3, as before."""
+
+    language: str
+    code: str
+    positional: tuple[Arg, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class FromInput:
+    """An interpreter that reads its program from its input (`bash -s`, `python3 -`, `... | sh`).
+    When the input is known text (a here-document, a here-string, or `echo`/`printf` piped in),
+    the effect analysis reads that text as the program; otherwise this is R3, for `reason`."""
+
+    language: str
+    reason: str
+    positional: tuple[Arg, ...] = ()
+
+
+Want = OnPath | OnTarget | Run | AtHome | Inline | FromInput
 
 
 def unknown(head: str, reason: str) -> list[Want]:
@@ -270,6 +293,9 @@ for _name in (
     "ps",
     "tr",
     "printenv",
+    "break",
+    "continue",
+    "exit",
 ):
     TABLE[_name] = lambda name, args: []
 

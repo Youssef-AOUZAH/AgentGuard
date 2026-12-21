@@ -37,7 +37,10 @@ from compiler.lexer import is_name
 from compiler.syntax import (
     AndOr,
     Assignment,
+    BraceGroup,
     Command,
+    ForClause,
+    IfClause,
     PartKind,
     Pipeline,
     Redirect,
@@ -46,6 +49,7 @@ from compiler.syntax import (
     SimpleCommand,
     Statement,
     Subshell,
+    WhileClause,
     Word,
     WordPart,
 )
@@ -157,7 +161,44 @@ def _pipeline(pipeline: Pipeline, writer: _Writer) -> str:
 def _command(command: Command, writer: _Writer) -> str:
     if isinstance(command, Subshell):
         return _subshell(command, writer)
-    return _simple_command(command, writer)
+    if isinstance(command, SimpleCommand):
+        return _simple_command(command, writer)
+    if isinstance(command, BraceGroup):
+        text = "{ " + _list(command.body, writer) + "}"
+    elif isinstance(command, IfClause):
+        pieces = []
+        for index, (condition, body) in enumerate(command.branches):
+            keyword = "if " if index == 0 else "elif "
+            pieces.append(keyword + _list(condition, writer) + "then " + _list(body, writer))
+        if command.else_body is not None:
+            pieces.append("else " + _list(command.else_body, writer))
+        text = "".join(pieces) + "fi"
+    elif isinstance(command, WhileClause):
+        keyword = "until " if command.until else "while "
+        text = keyword + _list(command.condition, writer) + "do " + _list(command.body, writer) + "done"
+    elif isinstance(command, ForClause):
+        text = "for " + command.name
+        if command.items is not None:
+            text += " in" + "".join(" " + _emit_word(w.parts, writer) for w in command.items)
+        text += "; do " + _list(command.body, writer) + "done"
+    else:
+        raise EmitError(f"no canonical form for {type(command).__name__}")
+    for redirect in command.redirects:
+        text += " " + _redirect(redirect, writer)
+    return text
+
+
+def _list(statements: tuple[Statement, ...], writer: _Writer) -> str:
+    """A compound_list followed by what ends it before the next reserved word: `; `, or a single
+    space after `&`, which already separates. The body is written by a writer that shares the
+    pending here-documents, as for a subshell; a body waiting at the end of the list needs its
+    newline before the reserved word, and gets it."""
+    inner = _Writer(pending=writer.pending, outer=writer.outer)
+    inner.statements(statements)
+    if inner.pending:
+        inner.newline()
+        return "".join(inner.out)
+    return "".join(inner.out) + (" " if statements[-1].background else "; ")
 
 
 def _subshell(subshell: Subshell, writer: _Writer) -> str:
@@ -207,7 +248,10 @@ def _redirect(redirect: Redirect, writer: _Writer) -> str:
         if target is None or not (target == "-" or (target.isascii() and target.isdigit())):
             raise EmitError(f"{redirect.op.value} must be followed by a descriptor number or -")
         return f"{fd}{redirect.op.value}{target}"
-    return f"{fd}{redirect.op.value}" + _emit_word(redirect.target.parts, writer)
+    target = _emit_word(redirect.target.parts, writer)
+    # `< <(cmd)` needs its space: `<<(cmd)` would be a here-document operator.
+    separator = " " if target[:1] in ("<", ">") else ""
+    return f"{fd}{redirect.op.value}{separator}{target}"
 
 
 def _heredoc_delimiter(body: str) -> str:
@@ -321,6 +365,10 @@ def _unknown_part(part: WordPart, writer: _Writer) -> str:
         if part.script is None:
             raise EmitError("a command substitution was never parsed")
         return _substitution(part.script, writer)
+    if part.kind is PartKind.PROC_SUBST:
+        if part.script is None:
+            raise EmitError("a process substitution was never parsed")
+        return part.raw[0] + _substitution(part.script, writer)[1:]
     if part.kind is PartKind.PARAM_EXP and part.raw.startswith("$") and is_name(part.raw[1:]):
         return "${" + part.raw[1:] + "}"  # the braced form cannot run into the next character
     if part.kind in (

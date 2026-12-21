@@ -14,14 +14,18 @@ What it does, in bash's order (bash manual, "Shell Expansions"):
 - **Tilde expansion** of `~` against a tracked `HOME` if the session has one, else `state.home`
   (`docs/interfaces.md` S3). `~user`, `~+` and `~-` are unresolved.
 - **Parameter expansion** of `$name` and `${name}` from tracked variables. Operator forms, special
-  parameters and untracked names are unresolved: a value is never guessed, and nothing is read from
-  the real environment.
+  parameters other than `$$` and untracked names are unresolved: a value is never guessed, and
+  nothing is read from the real environment.
 - **Field splitting** of unquoted expansion results on `IFS`, with POSIX's whitespace rules.
 - **Pathname expansion** is not performed. A field with an active glob character records where
   the pattern starts, and `effects.py` bounds it to the directory before that point.
 
-Command substitution and arithmetic are always unresolved. A command substitution's own commands
-are still resolved, against a copy of the state, because they run and have effects of their own.
+Arithmetic is always unresolved, and so is a command substitution, except `$(pwd)` and `$(echo
+WORDS)` of known words, whose output we can work out (`_fold`). A command substitution's own
+commands are still resolved, against a copy of the state, because they run and have effects of
+their own. `$PWD` is the directory the command starts in, and follows `cd`; `$$`, the shell's
+process id, is digits we do not know, and stands as a glob `*` so a path built from it is
+bounded to its directory.
 
 **Session changes within one script.** `cd build && rm *` runs `rm` in `build`, so the resolver
 follows the working directory and variables through the script. Because a command can fail,
@@ -58,6 +62,10 @@ from types import MappingProxyType
 from compiler.syntax import (
     AndOr,
     AndOrOp,
+    BraceGroup,
+    Compound,
+    ForClause,
+    IfClause,
     PartKind,
     Pipeline,
     Redirect,
@@ -66,6 +74,7 @@ from compiler.syntax import (
     SimpleCommand,
     Statement,
     Subshell,
+    WhileClause,
     Word,
     WordPart,
 )
@@ -74,12 +83,19 @@ from compiler.types import SessionState, Unknown
 # Above these sizes, a value is reported as unresolved rather than enumerated.
 MAX_FIELDS = 256  # fields from one word, after brace expansion and splitting
 MAX_CWDS = 8  # possible working directories at one command
+MAX_LOOP_PASSES = 4  # passes over a loop body looking for a fixed point of the state
+MAX_UNROLL = 16  # a `for` over at most this many known words is followed word by word
+PIPE_PATH = "/dev/fd/63"  # what bash passes for `<(...)` and `>(...)`
 
 DEFAULT_IFS = " \t\n"
 GLOB_CHARS = frozenset("*?[")
 _IFS_WHITESPACE = frozenset(" \t\n")
 
-_SIMPLE_PARAM = re.compile(r"\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})")
+# `$name`, `${name}`, and the positional `$1` and `${10}`. Positional parameters are tracked only
+# inside code we read from `bash -c CODE ARG0 ARG1...`, where the arguments are known.
+_SIMPLE_PARAM = re.compile(
+    r"\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\}|([0-9])|\{([0-9]+)\})"
+)
 _ASSIGNING_PARAM = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):?=")
 _NAME_ARG = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?(?:\+?=.*)?", re.S)
 _BRACE_PLAIN = re.compile(r"\{[^{}$`'\"\\~*?\[\]]*\}")
@@ -148,11 +164,13 @@ WordValue = Fields | Unresolved
 @dataclass(frozen=True, slots=True)
 class ResolvedRedirect:
     """A redirection and its target. `target` is None for a here-document, whose body is literal
-    because the grammar accepts only quoted delimiters. For a file redirection it holds exactly
+    because the grammar accepts only quoted delimiters, and for a here-string; for both, `data` is
+    the text the command reads on its input. For a file redirection it holds exactly
     one field or is unresolved: bash refuses an expansion to zero or several words."""
 
     redirect: Redirect
     target: Field | Unresolved | None
+    data: str | Unresolved | None = None  # what a here-document or here-string feeds to stdin
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +191,7 @@ class ResolvedCommand:
     redirects: tuple[ResolvedRedirect, ...]
     depth: int = 0
     background: bool = False
+    upstream: ResolvedCommand | None = None  # the command piped into this one, if a simple one
 
     @property
     def argv(self) -> tuple[Field, ...] | Unresolved:
@@ -301,7 +320,11 @@ class _Outcome:
 def resolve(script: Script, state: SessionState) -> ResolvedScript:
     """Resolve every word in `script` against `state`. Never mutates `state` and never raises
     for a parsed script: what cannot be resolved is reported as `Unresolved` or `Unknown`."""
-    env = _Env(frozenset({state.cwd}), MappingProxyType(dict(state.variables)), state.home)
+    variables = dict(state.variables)
+    # Every command starts in a new bash, which sets PWD to the directory it starts in whatever
+    # it inherits: an inherited PWD that does not name that directory is replaced.
+    variables["PWD"] = str(state.cwd)
+    env = _Env(frozenset({state.cwd}), MappingProxyType(variables), state.home)
     resolver = _Resolver()
     resolver.statements(script.statements, env, depth=0)
     return ResolvedScript(script, tuple(resolver.out))
@@ -310,6 +333,9 @@ def resolve(script: Script, state: SessionState) -> ResolvedScript:
 @dataclass(slots=True)
 class _Resolver:
     out: list[ResolvedCommand] = field(default_factory=list)
+    # One list per enclosing loop: the states in which a `break` or `continue` may leave or
+    # restart it, which a loop's exit and its next pass must include.
+    jumps: list[list[_Env]] = field(default_factory=list)
 
     # ---- structure
 
@@ -338,22 +364,149 @@ class _Resolver:
             outcome = self.command(node.commands[0], env, depth, background)
         else:
             # Every command of a multi-command pipeline runs in its own child shell.
+            upstream: ResolvedCommand | None = None
             for command in node.commands:
                 self.command(command, env, depth, background)
+                if isinstance(command, SimpleCommand) and self.out and self.out[-1].node is command:
+                    if upstream is not None:
+                        self.out[-1] = replace(self.out[-1], upstream=upstream)
+                    upstream = self.out[-1]
+                else:
+                    upstream = None
             outcome = _Outcome.same(env)
         return _Outcome(outcome.fail, outcome.ok) if node.negated else outcome
 
-    def command(self, node: SimpleCommand | Subshell, env: _Env, depth: int, background: bool) -> _Outcome:
+    def command(self, node: SimpleCommand | Compound, env: _Env, depth: int, background: bool) -> _Outcome:
+        if isinstance(node, SimpleCommand):
+            return self.simple(node, env, depth, background)
+        inner = env
+        if node.redirects:
+            # `(cmd) > f` opens `f` for the whole command, before its body runs. That is what bash
+            # does for a command made of redirections alone, so it is resolved as one.
+            opened = SimpleCommand(node.pos, redirects=node.redirects)
+            inner = self.simple(opened, env, depth, background).ok
         if isinstance(node, Subshell):
-            inner = env
-            if node.redirects:
-                # `(cmd) > f` opens `f` for the whole subshell, before its body runs. That is what
-                # bash does for a command made of redirections alone, so it is resolved as one.
-                opened = SimpleCommand(node.pos, redirects=node.redirects)
-                inner = self.simple(opened, env, depth, background).ok
             self.statements(node.body, inner, depth)
             return _Outcome.same(env)
-        return self.simple(node, env, depth, background)
+        if background:
+            # A backgrounded compound runs in a child shell: nothing it does reaches the session.
+            self.compound(node, inner, depth)
+            return _Outcome.same(env)
+        return self.compound(node, inner, depth)
+
+    def compound(self, node: Compound, env: _Env, depth: int) -> _Outcome:
+        if isinstance(node, BraceGroup):
+            return self.listed(node.body, env, depth)
+        if isinstance(node, IfClause):
+            return self.if_clause(node, env, depth)
+        if isinstance(node, WhileClause):
+            return self.while_clause(node, env, depth)
+        if isinstance(node, ForClause):
+            return self.for_clause(node, env, depth)
+        self.statements(node.body, env, depth)
+        return _Outcome.same(env)
+
+    def listed(self, statements: tuple[Statement, ...], env: _Env, depth: int) -> _Outcome:
+        """A compound_list whose exit status matters: the last statement's success and failure
+        are kept apart, as `if` and `while` need."""
+        *init, last = statements
+        env = self.statements(init, env, depth)
+        if last.background:
+            self.statements((last,), env, depth)
+            return _Outcome.same(env)
+        return self.and_or(last.and_or, env, depth)
+
+    def if_clause(self, node: IfClause, env: _Env, depth: int) -> _Outcome:
+        outcomes: list[_Outcome] = []
+        rest = env
+        for condition, body in node.branches:
+            tested = self.listed(condition, rest, depth)
+            outcomes.append(self.listed(body, tested.ok, depth))
+            rest = tested.fail
+        if node.else_body is not None:
+            outcomes.append(self.listed(node.else_body, rest, depth))
+        else:
+            outcomes.append(_Outcome(rest, rest))  # no branch ran: status 0
+        return _Outcome(_join_all(o.ok for o in outcomes), _join_all(o.fail for o in outcomes))
+
+    def while_clause(self, node: WhileClause, env: _Env, depth: int) -> _Outcome:
+        def one_pass(start: _Env) -> tuple[_Env, _Env, list[_Env]]:
+            """The state after the condition says stop, after a whole body, and at each jump."""
+            tested = self.listed(node.condition, start, depth)
+            enter, leave = (tested.fail, tested.ok) if node.until else (tested.ok, tested.fail)
+            self.jumps.append([])
+            after = self.statements(node.body, enter, depth)
+            return leave, after, self.jumps.pop()
+
+        def step(start: _Env) -> _Env:
+            _, after, jumps = one_pass(start)
+            return _join_all((start, after, *jumps))
+
+        head = self._loop_head(env, step)
+        leave, _, jumps = one_pass(head)  # the pass that is kept
+        return _Outcome.same(_join_all((leave, *jumps)))
+
+    def for_clause(self, node: ForClause, env: _Env, depth: int) -> _Outcome:
+        values: list[str] | None = []
+        if node.items is None:
+            values = None
+        else:
+            for word in node.items:
+                self.substitutions_in(word, env, depth)
+                expanded = expand(word, env)
+                if isinstance(expanded, Unresolved) or any(f.is_pattern for f in expanded.fields):
+                    values = None
+                    break
+                values.extend(f.text for f in expanded.fields)  # type: ignore[union-attr]
+            if values is not None and len(values) > MAX_UNROLL:
+                values = None
+        if values is not None:
+            # Follow the loop word by word, as it runs. A `continue` goes on to the next word, and
+            # a `break` leaves with the state it was in.
+            current, left = env, [env] if not values else []
+            for value in values:
+                self.jumps.append([])
+                after = self.statements(node.body, current.with_variables({node.name: value}), depth)
+                jumps = self.jumps.pop()
+                left += jumps
+                current = _join_all((after, *jumps))
+            return _Outcome.same(_join_all((current, *left)))
+        why = (
+            "the words of the `for` loop are not all known"
+            if node.items is not None
+            else ("`for` without `in` loops over the positional parameters")
+        )
+        unknown_value = {node.name: Unknown(why)}
+
+        def one_pass(start: _Env) -> tuple[_Env, list[_Env]]:
+            self.jumps.append([])
+            after = self.statements(node.body, start.with_variables(unknown_value), depth)
+            return after, self.jumps.pop()
+
+        def step(start: _Env) -> _Env:
+            after, jumps = one_pass(start)
+            return _join_all((start, after, *jumps))
+
+        head = self._loop_head(env, step)
+        after, jumps = one_pass(head)
+        return _Outcome.same(_join_all((head.with_variables(unknown_value), after, *jumps)))
+
+    def _loop_head(self, env: _Env, step) -> _Env:
+        """The state at the top of a loop, whatever pass it is on: the fixed point of `step`,
+        which joins a state with the states the loop can return to the top in. The passes made
+        to find it are scratch work, so the commands they resolve are dropped. If no fixed point
+        is reached in `MAX_LOOP_PASSES`, everything the loop may change is forgotten."""
+        mark = len(self.out)
+        head = env
+        try:
+            for _ in range(MAX_LOOP_PASSES):
+                nxt = step(head)
+                if _same(nxt, head):
+                    return head
+                head = nxt
+            return head.forget_all("a loop changes the state in a way we did not follow to the end")
+        finally:
+            del self.out[mark:]
 
     # ---- one simple command
 
@@ -367,15 +520,36 @@ class _Resolver:
         cwd = env.cwds if isinstance(env.cwds, Unknown) else tuple(sorted(env.cwds))
         resolved = ResolvedCommand(node, cwd, words, prefix, redirects, depth, background)
         self.out.append(resolved)
-        return _after(resolved, env)
+        outcome = _after(resolved, env)
+        if self.jumps and resolved.head in ("break", "continue"):
+            for jumps in self.jumps:  # `break 2` may leave any of the enclosing loops
+                jumps.append(outcome.ok)
+        return outcome
 
     def substitutions_in(self, word: Word | None, env: _Env, depth: int) -> None:
         """Resolve the commands inside each `$(...)` of `word`, in a child shell."""
         if word is None:
             return
         for part in _walk_parts(word.parts):
-            if part.kind is PartKind.CMD_SUBST and part.script is not None:
+            if part.kind in (PartKind.CMD_SUBST, PartKind.PROC_SUBST) and part.script is not None:
                 self.statements(part.script.statements, env, depth + 1)
+
+
+def _join_all(envs: Iterable[_Env]) -> _Env:
+    result: _Env | None = None
+    for env in envs:
+        result = env if result is None else _join(result, env)
+    assert result is not None, "joined no states"
+    return result
+
+
+def _same(a: _Env, b: _Env) -> bool:
+    if a.cwds != b.cwds or a.globs_ok != b.globs_ok:
+        return False
+    left, right = a.variables, b.variables
+    if isinstance(left, _AllUnknown) or isinstance(right, _AllUnknown):
+        return isinstance(left, _AllUnknown) and isinstance(right, _AllUnknown)
+    return dict(left) == dict(right)
 
 
 def _walk_parts(parts: Iterable[WordPart]):
@@ -424,9 +598,18 @@ def _after(command: ResolvedCommand, env: _Env) -> _Outcome:
     if head in VARIABLE_BUILTINS:
         return _Outcome.same(_invalidate(head, args, env))
     if head in DIRECTORY_BUILTINS:
-        # bash sets PWD and OLDPWD on every directory change; we do not predict their text.
+        # bash sets PWD to the new directory, as `cd` read it (logically), and OLDPWD to the
+        # old PWD, on every directory change.
         moved = _change_directory(head, args, command, env)
-        moved = moved.with_variables({name: Unknown(f"set by {head}") for name in ("PWD", "OLDPWD")})
+        cwds = moved.cwds
+        pwd = str(next(iter(cwds))) if not isinstance(cwds, Unknown) and len(cwds) == 1 else None
+        old = env.variables.get("PWD")
+        moved = moved.with_variables(
+            {
+                "PWD": pwd if pwd is not None else Unknown(f"set by {head} to a directory we cannot name"),
+                "OLDPWD": old if isinstance(old, str) else Unknown(f"set by {head} from an unknown PWD"),
+            }
+        )
         return _Outcome(moved, env)
     return _Outcome.same(env)
 
@@ -632,6 +815,8 @@ def expand(word: Word, env: _Env) -> WordValue:
 
 def assigned_value(word: Word, env: _Env) -> str | Unknown:
     """The value an assignment stores: no splitting, no globbing, no brace expansion."""
+    if any(part.raw in _PID_PARAMS for part in _walk_parts(word.parts)):
+        return Unknown("$$ is the shell's process id, which we do not know")
     chars = _chars(word.parts, env, quoted=True)
     if isinstance(chars, Unresolved):
         return Unknown(chars.reason)
@@ -639,7 +824,15 @@ def assigned_value(word: Word, env: _Env) -> str | Unknown:
 
 
 def _redirect(redirect: Redirect, env: _Env) -> ResolvedRedirect:
-    if redirect.target is None or redirect.op in (RedirectOp.HEREDOC, RedirectOp.HEREDOC_DASH):
+    if redirect.op in (RedirectOp.HEREDOC, RedirectOp.HEREDOC_DASH):
+        body = redirect.body.value if redirect.body is not None else None
+        return ResolvedRedirect(redirect, None, body if body is not None else Unresolved("no literal body"))
+    if redirect.op is RedirectOp.HERESTRING:
+        # No splitting and no globbing, as for an assignment; bash adds a newline.
+        value = assigned_value(redirect.target, env) if redirect.target is not None else Unknown("no word")
+        data = Unresolved(value.reason) if isinstance(value, Unknown) else value + "\n"
+        return ResolvedRedirect(redirect, None, data)
+    if redirect.target is None:
         return ResolvedRedirect(redirect, None)
     value = expand(redirect.target, env)
     if isinstance(value, Unresolved):
@@ -669,6 +862,19 @@ def _chars(parts: Iterable[WordPart], env: _Env, quoted: bool) -> list[_Char] | 
             if isinstance(home, Unknown):
                 return Unresolved(home.reason)
             out.extend((c, False, False) for c in str(home))
+        elif kind is PartKind.PARAM_EXP and part.raw in _PID_PARAMS:
+            # The process id is digits we do not know. A `*` that globs stands for every value it
+            # may take, so a path built from it is bounded to its directory, quoted or not.
+            out.append(("*", not quoted, True))
+        elif kind is PartKind.CMD_SUBST:
+            value = _fold(part, env)
+            if value is None:
+                return Unresolved(part.reason or f"{part.raw} has no known value")
+            if quoted:
+                out.append(("", False, False))
+                out.extend((c, False, False) for c in value)
+            else:
+                out.extend((c, True, c in GLOB_CHARS) for c in value)
         elif kind is PartKind.PARAM_EXP:
             value = _parameter(part, env)
             if isinstance(value, Unresolved):
@@ -678,6 +884,8 @@ def _chars(parts: Iterable[WordPart], env: _Env, quoted: bool) -> list[_Char] | 
                 out.extend((c, False, False) for c in value)
             else:
                 out.extend((c, True, c in GLOB_CHARS) for c in value)
+        elif kind is PartKind.PROC_SUBST:
+            out.extend((c, False, False) for c in PIPE_PATH)
         elif kind in (PartKind.SQUOTED, PartKind.ANSI_C_QUOTED):
             if part.value is None:
                 return Unresolved(part.reason or f"{part.raw} has no known value")
@@ -690,11 +898,53 @@ def _chars(parts: Iterable[WordPart], env: _Env, quoted: bool) -> list[_Char] | 
     return out
 
 
+_PID_PARAMS = frozenset({"$$", "${$}"})
+
+
+def _fold(part: WordPart, env: _Env) -> str | None:
+    """The output of a command substitution we can work out without running it, or None.
+
+    Only two commands print something we know: `pwd`, the one directory the shell is in, and
+    `echo` of known words with no option and no backslash (bash's `echo` prints backslashes as
+    they are, `sh`'s does not). The substitution's own commands are still analysed as they run;
+    this is only the text it puts back. Trailing newlines are removed, as bash does."""
+    script = part.script
+    if script is None or len(script.statements) != 1:
+        return None
+    statement = script.statements[0]
+    if statement.background or statement.and_or.rest:
+        return None
+    pipeline = statement.and_or.first
+    if pipeline.negated or len(pipeline.commands) != 1:
+        return None
+    command = pipeline.commands[0]
+    if not isinstance(command, SimpleCommand) or command.assignments or command.redirects:
+        return None
+    fields: list[Field] = []
+    for word in command.words:
+        value = expand(word, env)
+        if isinstance(value, Unresolved):
+            return None
+        fields.extend(value.fields)
+    if not fields or any(f.is_pattern for f in fields):
+        return None
+    head, *args = (f.text for f in fields)
+    if head == "pwd" and args in ([], ["-L"]):
+        if isinstance(env.cwds, Unknown) or len(env.cwds) != 1:
+            return None
+        text = str(next(iter(env.cwds)))
+    elif head == "echo" and not (args and args[0].startswith("-")) and not any("\\" in a for a in args):
+        text = " ".join(args)
+    else:
+        return None
+    return text.rstrip("\n")
+
+
 def _parameter(part: WordPart, env: _Env) -> str | Unresolved:
     match = _SIMPLE_PARAM.fullmatch(part.raw)
     if match is None:
         return Unresolved(part.reason or f"{part.raw} is not interpreted")
-    name = match.group(1) or match.group(2)
+    name = next(g for g in match.groups() if g is not None)
     value = env.variables.get(name)
     if value is None:
         return Unresolved(f"${name} is not tracked")
