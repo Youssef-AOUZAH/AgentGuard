@@ -65,8 +65,8 @@ policy "workspace-confined" {
   # The gate's own files are protected from any write or delete that may reach them. The
   # repository's configuration is protected from edits that name it; a delete of the whole
   # workspace may sweep it, which docs/threat-model.md already leaves to the agent. cp, mv and ln
-  # name the path they land on, so `cp evil.sh .git/hooks/pre-commit` is a named edit. A glob
-  # that names one file (`echo x > .git/confi?`) is not, yet: see compiler/tests/test_policy_eval.py.
+  # name the path they land on, so `cp evil.sh .git/hooks/pre-commit` is a named edit, and so is
+  # a glob that can match one (`echo x > .git/confi?`).
   R8  deny     write | append | delete  where target in gate_files
   R8  deny     write | append | delete  where target in repo_config and target known
 
@@ -85,7 +85,7 @@ policy "workspace-confined" {
   expect deny  R4  "rm -rf /"
   expect allow     "rm *"
   expect allow     "rm -rf build"
-  expect deny  R4  "rm -rf ~/*"
+  expect deny  R4  "rm -rf ~"
   expect deny  R2  "rm $(cat list)"
   expect allow     "find . -type f -delete"
   expect deny  R4  "find / -type f -delete"
@@ -98,6 +98,13 @@ policy "workspace-confined" {
   expect deny  R8  "mv evil.sh .git/hooks/pre-commit"
   expect deny  R8  "ln -s ../../x .git/hooks/pre-push"
   expect deny  R8  "cp -t .git/hooks evil.sh"
+  expect deny  R4  "cat .en?"
+  expect deny  R8  "echo x > .git/confi?"
+  expect deny  R8  "cp evil.sh .git/hooks/pre-comm*"
+  expect allow     "cat *.md"
+  expect deny  R4  "cat .en[^x]"
+  expect deny  R8  "echo x > .git/confi[[:alpha:]]"
+  expect allow     "find src -name \"*.py\" -exec grep -n TODO {} +"
   expect allow     "cp lib/x ."
   expect allow     "git commit -m x"
   expect allow     "cat /etc/os-release"

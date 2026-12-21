@@ -3,7 +3,7 @@
 Takes in the canonical command from `compiler/emit.py` and the session state, and returns an
 `ExecResult` (seam S8 in `docs/interfaces.md`). Together with `gate/container.py` it is the only
 code in the project that runs a shell on purpose, which is why it lives in `gate/` and not in
-`compiler/` (see the hard rules in `AGENTS.md`).
+`compiler/` (see the safety rules in `docs/design.md`).
 
 There are two backends with the same interface. `TempDirExecutor`, here, runs on the host in a
 temporary directory: fast, and fine for tests and for commands the policy already allowed.

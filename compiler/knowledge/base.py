@@ -28,6 +28,11 @@ PRIV, ENV, SIGNAL, UNKNOWN = (
 
 HERE = Field(".")  # the working directory, as an operand
 
+# The last path level of a field that stands for anything at any depth below its directory, dotfiles
+# included, such as `find`'s `{}`. bash reads a written `**` as `*` (globstar is off), so the effect
+# analysis needs a marker no word can spell: the lexer refuses a NUL byte in any word.
+ANY_DEPTH = "\x00**"
+
 
 # --------------------------------------------------------------------------- what an entry reports
 

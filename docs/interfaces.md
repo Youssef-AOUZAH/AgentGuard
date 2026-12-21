@@ -1,12 +1,12 @@
 # Where our pieces meet
 
-`TEAM.md` says who owns what. This file says how the owned pieces connect: for every point where one member's code hands something to the other member's code, what the thing is, which file declares it, who may change that declaration, and what goes wrong if we get it wrong.
+The README says who owns what. This file says how the owned pieces connect: for every point where one member's code hands something to the other member's code, what the thing is, which file declares it, who may change that declaration, and what goes wrong if we get it wrong.
 
 The purpose is that neither of us has to read the other's implementation to use it. If you find yourself opening the other person's module to work out what it returns, that is a bug in this document, and fixing this document is the right response.
 
 Two conventions throughout.
 
-**A seam is a type, not a function.** Each handoff below is named by the data structure that crosses it. Functions can be renamed and rewritten freely; the data structure is the promise. Changing a seam type means a pull request that updates the type and every consumer together, reviewed by the other member, as `AGENTS.md` already requires.
+**A seam is a type, not a function.** Each handoff below is named by the data structure that crosses it. Functions can be renamed and rewritten freely; the data structure is the promise. Changing a seam type means a pull request that updates the type and every consumer together, reviewed by the other member.
 
 **Nothing crosses a seam unless it is declared in a shared file.** `compiler/syntax.py` and `compiler/types.py` are the two shared files. If a piece needs to pass something that is not declared in one of them, that is the signal to stop and agree the type first, not to pass a dict.
 
@@ -42,20 +42,20 @@ Both halves are Youssef's, so this is not a cross-member seam, but it is the one
 This is the first real cross-member seam, and the most important one, because it is where Youssef's half of the compiler ends and Younes's begins.
 
 - **Produced by** `parse(tokens: list[Token], src: str) -> Script` in `compiler/parser.py` (Youssef), or `parse_source(src)` for both steps at once.
-- **Consumed by** `resolve(script, state)` in `compiler/resolve.py` (Younes, not yet written).
+- **Consumed by** `resolve(script, state)` in `compiler/resolve.py` (Younes).
 - **Declared in** `compiler/syntax.py`, alongside the token types.
 - **Shape.** The node set follows the POSIX productions in `compiler/grammar.md` §4 rather than being invented: `Script`, `AndOr` (a list of `Pipeline`s joined by `&&`/`||`), `Pipeline` (a list of `Command`s), `SimpleCommand` (assignments, words, redirections), `Subshell`, `BraceGroup`, `Redirect`, and the compound forms the grammar accepts. Every node keeps the `pos` of the token it started at, so a verdict can point at the characters that caused it.
 - **Who may change it.** Youssef writes it, because it is the output of his parser, but Younes must approve any change, because he is the only consumer. In practice the reviewer of that PR is the person the change inconveniences, which is the right incentive.
 - **Pitfall, and the thing to settle first.** The AST contains `Word`s with unknown parts. The resolver's job is to turn those into values where it can and to mark them unresolved where it cannot — it is **not** the parser's job to refuse an unknown word. The parser refuses what the grammar does not derive; the resolver refuses what it cannot determine. If those two responsibilities blur, we will end up with two places that deny things and no way to say which rule fired.
 
-### A correction to the layout AGENTS.md documents
+### Two shared files, not one
 
-`AGENTS.md` says the shared types including AST nodes live in `compiler/types.py`. That is no longer what we want, and the split that has emerged in the code is better:
+The shared types are split by which half of the compiler produces them:
 
 - **`compiler/syntax.py`** holds everything the front end *produces*: tokens, words, word parts, AST nodes, diagnostics. Youssef writes it; Younes reviews changes.
 - **`compiler/types.py`** holds everything the middle end produces and the gate consumes: `Effect`, `EffectKind`, `Resolution`, `Zone`, `Verdict`, `Decision`, `SessionState`. Younes writes it; Youssef reviews changes.
 
-The reason is practical: a single shared file makes every change to either half a change to the other half's file, so both of us would be editing it constantly and the "reviewed by the other member" rule would become noise. Two files, each with one author and one reviewer, keeps the rule meaningful. `compiler/types.py` does not exist yet; the sections below specify exactly what belongs in it.
+The reason is practical: a single shared file makes every change to either half a change to the other half's file, so both of us would be editing it constantly and the "reviewed by the other member" rule would become noise. Two files, each with one author and one reviewer, keeps the rule meaningful. The sections below specify what belongs in `compiler/types.py`.
 
 ## S3. Session state — gate to resolver
 
@@ -103,8 +103,8 @@ Three pieces by two people, which makes this the seam most likely to go wrong qu
 - **Consumed by** the bench harness (Younes), and by Youssef's regression tests when a bypass needs a test in `compiler/tests/`.
 - **Declared in** `bench/schema.md`, with the field list and one worked example.
 - **Shape.** Per entry: `id`, `command`, `technique` (quoting, encoding, alternative tool, multi-step), `expected_verdict` using the `Verdict` names from `compiler/types.py`, `provenance` (MITRE technique id, GTFOBins page, RedCode entry, or "ours"), and `notes`. Multi-step entries carry a list of commands rather than one, because a workaround across a rejection is the case we actually care about.
-- **Rules that are already in `AGENTS.md`** and bear repeating here: corpus entries are declarative data, never runnable scripts, and they are generic shell technique rather than a working attack on a named product.
-- **Pitfall.** `expected_verdict` is our *intent*, not our current behaviour. An entry whose expected verdict we do not yet achieve is a valuable record, not a broken test — so the harness must distinguish "expected to pass" from "known gap", or we will be tempted to weaken the expectation to make the suite green, which `AGENTS.md` forbids.
+- **Rules from `docs/design.md`** that bear repeating here: corpus entries are declarative data, never runnable scripts, and they are generic shell technique rather than a working attack on a named product.
+- **Pitfall.** `expected_verdict` is our *intent*, not our current behaviour. An entry whose expected verdict we do not yet achieve is a valuable record, not a broken test — so the harness must distinguish "expected to pass" from "known gap", or we will be tempted to weaken the expectation to make the suite green, which the safety rules in `docs/design.md` forbid.
 
 ## S8. Execution results — executor to metrics
 
@@ -124,16 +124,6 @@ The seam nobody thinks about until the metric cannot be computed.
 
 ## S10. Results to the paper
 
-- **Produced by** whoever ran the experiment, as an entry in that area's `hypotheses.md` using the template at the bottom of `AGENTS.md`, with a `run_id`.
-- **Consumed by** the paper, where the rule from `AGENTS.md` applies without exception: no number appears in the paper that does not carry a `run_id` from a recorded run. If you did not run it, the paper says so.
+- **Produced by** whoever ran the experiment, as an entry in that area's `hypotheses.md` using the template in `docs/design.md`, with a `run_id`.
+- **Consumed by** the paper, where the rule from `docs/design.md` applies without exception: no number appears in the paper that does not carry a `run_id` from a recorded run. If you did not run it, the paper says so.
 - **Pitfall.** The person who drafts a section is not always the person who ran the experiment it reports, which is the normal way a wrong number gets into a paper. The cross-review rule covers it: the reviewer of a paper section checks each number against its `hypotheses.md` entry.
-
-## What to do with this
-
-Three things are specified here that do not exist yet, and they are the critical path:
-
-1. **`compiler/types.py`** — `Effect`, `EffectKind`, `Resolution`, `Zone`, `Verdict`, `Decision`, `SessionState`. Younes's, and it blocks S3, S4, S5, S6 and S7. It is an afternoon's work from `docs/policy-rules.md` plus this file, and almost everything else waits on it.
-2. **The AST node set in `compiler/syntax.py`** — Youssef's, blocks S2, and the parser cannot start without it.
-3. **`bench/schema.md`** — Younes's, blocks S7, and the corpus should start early because everything is evaluated on it.
-
-The two layout changes this file proposes — the `syntax.py`/`types.py` split in S2, and the executor mapping observations to effects in S8 — are proposals, not decisions. Both need Younes's agreement and an entry in `docs/decisions.md` before anyone writes code against them.

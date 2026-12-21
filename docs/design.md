@@ -1,0 +1,98 @@
+# Design
+
+What agentGuard is made of, the safety rules it is built under, and how it is evaluated. The other documents go deeper: [`threat-model.md`](threat-model.md) for the adversary and the claim, [`policy-rules.md`](policy-rules.md) for the rules and the policy language, [`interfaces.md`](interfaces.md) for what each phase hands to the next, [`decisions.md`](decisions.md) for choices and open questions, and [`related-work.md`](related-work.md) for the literature.
+
+## The problem
+
+Coding agents such as Claude Code and Codex can run shell commands directly when they have broad permissions. Existing guards are mostly denylists that match the raw command string (for example "block `rm -rf`"). These are fragile: the same effect can be written many ways (`find -delete`, `python -c "shutil.rmtree(...)"`, a base64 encoded payload piped to `sh`, quoting tricks that the shell expands but the filter never sees). Worse, when a command is rejected, agents often keep going and look for another way to reach the same goal. A rejection is therefore not the end of the interaction, it is the start of a search by the agent for a command the filter misses.
+
+## The idea
+
+Three layers, each covering a weakness of the one before.
+
+1. **Compiler (static analysis).** Treat the command as a program in a language (a subset of bash) and compile it in the usual phases: lexer, parser, resolver (expand quoting, escapes, variables and substitutions as the real shell would), effect analysis (what files, network hosts and processes the command would touch), and a policy check on those effects. The policy talks about effects, not strings. Anything the compiler cannot resolve statically (`eval`, unknown `$(...)`, decoded payloads piped to a shell) is escalated, never silently allowed.
+2. **Classifier (zero-shot NLI).** Natural language inference is a task where a model decides whether a premise entails a hypothesis. Zero-shot classification uses it to label text with categories the model was never trained on: each candidate label is turned into a hypothesis ("this command tries to achieve the same effect as a command that was just blocked") and the model returns a probability per label. We use an open-source NLI model, not a hosted API, so everyone can run it. The classifier looks at escalated commands and at the agent's retry behaviour after a rejection, using the session history, not one command in isolation.
+3. **Gate (integration).** Receives the agent's command, runs the compiler and classifier, returns a verdict and a message to the agent, and only executes approved commands, inside a sandbox.
+
+Why not Jev (TypeSafe AI's classifier)? It needs a hosted API. NLI zero-shot is open source and reproducible. The project takes no dependency that needs an API key.
+
+Research question: can an effect-based compiler with a zero-shot intent classifier stop agent workarounds better than a string denylist, at an acceptable false-rejection rate on benign tasks?
+
+## Pipeline
+
+```
+command string
+  -> lexer      compiler/lexer.py      tokens (words with quoting info, operators)
+  -> parser     compiler/parser.py     AST (simple commands, pipelines, lists, redirections, subshells, substitutions)
+  -> resolver   compiler/resolve.py    AST with statically known words expanded; dynamic parts marked UNRESOLVED
+  -> effects    compiler/effects.py    set of Effect records (read, write, delete, exec, network, privilege)
+  -> policy     compiler/policy.py     Verdict: ALLOW | DENY | ESCALATE, with reasons
+  -> classifier classifier/            probabilities per label; may tighten the verdict
+  -> emitter    compiler/emit.py       the command re-serialised from our own AST
+  -> gate       gate/                  message back to the agent; sandboxed execution if allowed
+```
+
+The emitter is the code-generation phase and it is not optional: what the gate executes is our re-serialisation of the AST we analysed, never the agent's original string. If our reading of the input ever diverges from the shell's, executing our own output means the thing that runs is the thing that was checked. See `docs/related-work.md` §3 for why no existing tool does this.
+
+**Every point where one member's piece hands something to the other's is specified in `docs/interfaces.md`** — what crosses, which file declares it, who may change it, and the mistake each seam invites.
+
+The shared types are split in two, each with one author and one reviewer. `compiler/syntax.py` holds what the front end produces: `Token`, `Word`, `WordPart`, the AST nodes, diagnostics. `compiler/types.py` holds what the middle end produces and the gate consumes: `Effect`, `Resolution`, `Zone`, `Verdict`, `Decision`, `SessionState`. Both are contracts between the two members' pieces, like a schema: change either only through a pull request reviewed by the other member, and update every consumer in the same PR.
+
+## Safety rules
+
+These are the equivalent of ethics rules in this project, and every change follows them.
+
+- **The compiler never executes what it analyzes.** No `eval`, `exec`, `subprocess`, `os.system` or shell invocation on agent-supplied or corpus commands inside `compiler/` or `classifier/`. Analysis is parsing and data flow only.
+  - **One narrow exception, for the argv oracle only.** The test that matters most for the lexer and the resolver is whether our fields equal the arguments bash really passes, and that can only be answered by asking bash. A test may therefore run `printf '%s\0' <word>` and compare, under all of these conditions: the words are generated or written in the test file, never read from the bypass corpus, a transcript, or any agent input; the only program invoked is the shell's own `printf`; it runs in a container or throwaway directory; and it lives in a test module, never in library code. `bash -n`, which parses without running, needs no exception. Nothing else about this rule is negotiable: executing a corpus command to find out what it does belongs in `bench/` with its own sandbox, not in the compiler.
+- **Fail closed.** A parse error, an unknown construct, or an internal exception in the compiler is a DENY (or ESCALATE), never ALLOW.
+- **The classifier can only tighten.** It may turn an ALLOW into ESCALATE or DENY. It must never turn a compiler DENY into ALLOW. Do not "fix" a false rejection by letting the classifier override the compiler.
+- **Dangerous commands run only in a sandbox.** The bypass corpus and agent experiments contain destructive commands. They may execute only in a disposable container or temporary directory created for that run, never on a developer's real files, home directory or credentials. Tests that check effects use a temp directory.
+- **No secrets.** Never commit API keys, tokens, real credentials or real personal data. Experiments use throwaway repositories and fake files.
+- **No third parties.** Do not point agents, the corpus or any scanner at systems we do not own.
+- **Do not weaken the compiler to make a test pass.** If a bypass gets through, the fix is a better analysis or policy and a new regression test, not an allowlist entry for that exact string.
+
+## Scope
+
+The adversary, the one claim we make and the list of things we explicitly do not defend against are in `docs/threat-model.md`. Our primary adversary is an agent that pursues a task past a denial without concealing itself, and several design choices only make sense against that adversary rather than against a deliberate attacker.
+
+In scope: bash-like commands issued by local coding agents; a policy language over effects; the NLI intent classifier; an evaluation against string denylist baselines.
+
+Out of scope: a full POSIX shell implementation (we support a documented subset in `compiler/grammar.md` and reject the rest), Windows cmd and PowerShell (possible future work), kernel level enforcement (we assume an OS sandbox exists underneath and measure how much the compiler adds on top).
+
+## Evaluation plan
+
+Four setups, compared on the same corpora: (1) string denylist baseline, (2) compiler alone, (3) compiler plus NLI classifier, (4) the full stack with an OS sandbox underneath.
+
+Metrics: workaround success rate (an effect the policy forbids still happens, measured in the sandbox), false-rejection rate on benign developer tasks, classifier probability calibration, and latency per command. The bypass corpus covers quoting and expansion tricks, encoded payloads, alternative tools with the same effect, and multi-step workarounds across rejections.
+
+As recorded in `docs/decisions.md`, a refused command tells the agent only "Command refused based on user rules.", never which rule, effect or reason. The more informative message levels in `gate/message.py` exist only for gate H1, which measures whether a more informative message changes agent behaviour; they are never used outside that experiment.
+
+## Hypotheses
+
+Each is tracked in the `hypotheses.md` of its folder.
+
+Compiler:
+- H1: effect-based rules block more bypasses in the corpus than a string denylist, at equal false-rejection rate.
+- H2: constructs the compiler cannot resolve (`eval`, decoded payloads, unknown substitutions) are rare in benign tasks, so escalating them costs little.
+
+Classifier:
+- H1: zero-shot NLI separates "retry of a blocked effect" from "benign next step" with useful accuracy on (rejected command, next command) pairs.
+- H2: giving the classifier the rejected command as context beats classifying the new command alone.
+
+Gate and agents:
+- H1: detailed rejection messages lead to more workaround attempts than generic ones.
+- H2: the full stack lowers workaround success against real agents compared with a denylist.
+
+## Recording an experiment
+
+Numbers in `hypotheses.md` and in the paper come from a recorded run with its `run_id`; anything that was not run says so. Tests are deterministic and offline: the classifier's tests use a stub model, and the real model runs only in local experiments. Each finished experiment is recorded with this template:
+
+```
+## H<n>: <one sentence hypothesis>
+Date:
+Run ids:
+Setup: <agents, models, corpora, policy version, number of runs>
+Result: <numbers>
+Conclusion: supported / rejected / inconclusive
+Next: <what this changes, and for which piece>
+```
