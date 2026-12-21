@@ -190,10 +190,65 @@ def test_physical_cd_is_not_followed():
     assert isinstance(cwd("cd -P link/.. && rm x"), Unknown)
 
 
-def test_cd_makes_pwd_and_oldpwd_unknown():
-    st = state(PWD="/work/project", OLDPWD="/old")
-    assert isinstance(argv('cd /tmp && echo "$PWD"', st), Unresolved)
-    assert isinstance(argv('cd /tmp && echo "$OLDPWD"', st), Unresolved)
+def test_cd_sets_pwd_and_oldpwd_as_bash_does():
+    st = state(OLDPWD="/old")
+    assert argv('cd /tmp && echo "$PWD"', st) == ["echo", "/tmp"]
+    assert argv('cd /tmp && echo "$OLDPWD"', st) == ["echo", "/work/project"]
+    assert argv('cd sub/.. && echo "$PWD"', st) == ["echo", "/work/project"]  # logical, as cd -L
+
+
+def test_pwd_we_cannot_name_after_cd_is_unknown():
+    assert isinstance(argv('cd -P link && echo "$PWD"'), Unresolved)
+    assert isinstance(argv('cd "$X" && echo "$PWD"'), Unresolved)
+    # The cd may fail, so after `;` the shell is in one of two directories.
+    assert isinstance(argv('cd sub; echo "$PWD"'), Unresolved)
+
+
+def test_pwd_is_where_the_command_starts_whatever_the_session_says():
+    # Each command runs in a new bash, which resets a PWD that does not name its directory.
+    assert argv('echo "$PWD"', state(PWD="/etc")) == ["echo", "/work/project"]
+    assert argv('PWD=/etc; echo "$PWD"') == ["echo", "/etc"]  # assigned in the script, bash keeps it
+
+
+@pytest.mark.parametrize(
+    ("src", "expected"),
+    [
+        ("echo $(pwd)/b", ["echo", "/work/project/b"]),
+        ('cd sub && echo "$(pwd)"', ["echo", "/work/project/sub"]),
+        ("echo $(echo a b)", ["echo", "a", "b"]),
+        ('echo "$(echo a  b)"', ["echo", "a b"]),
+        ("x=$(echo build); echo $x", ["echo", "build"]),
+    ],
+)
+def test_substitutions_whose_output_we_know_are_folded(src, expected):
+    assert argv(src) == expected
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "echo $(cat f)",
+        "echo $(echo -e 'a\\tb')",
+        "echo $(echo 'a\\nb')",  # sh's echo would print a newline
+        "echo $(echo *)",
+        "echo $(echo $X)",
+        "echo $(pwd -P)",
+        "echo $(echo a; echo b)",
+        "echo $(echo a | tr a b)",
+        "echo $(echo a > f)",
+        "cd sub; echo $(pwd)",
+    ],
+)
+def test_other_substitutions_stay_unresolved(src):
+    assert isinstance(argv(src), Unresolved)
+
+
+def test_the_process_id_is_a_glob_in_its_directory():
+    (field,) = commands("rm /tmp/out.$$")[0].argv[1:]
+    assert field.text == "/tmp/out.*" and field.is_pattern
+    (field,) = commands('rm "/tmp/out.$$"')[0].argv[1:]
+    assert field.is_pattern  # quoted, bash does not glob, but the digits are still unknown
+    assert isinstance(argv("x=$$; echo $x"), Unresolved)
 
 
 def test_cd_with_cdpath_set_is_not_followed():
@@ -496,3 +551,82 @@ def test_resolve_never_raises_on_a_parsed_script(src):
         for value in command.words:
             assert isinstance(value, (Fields, Unresolved))
     assert st_.cwd == WS and dict(st_.variables) == {"D": "/etc", "E": ""}
+
+
+# --------------------------------------------------------------------------- compound commands
+
+
+def test_brace_group_runs_in_the_current_shell():
+    assert cwd("{ cd /etc; } && cat x") == (PurePosixPath("/etc"),)
+    assert set(cwd("{ cd /etc; }; cat x")) == {WS, PurePosixPath("/etc")}  # the cd may fail
+
+
+def test_brace_group_redirection_is_opened_before_its_body():
+    first = commands("{ ls; } > out")[0]
+    assert first.node.words == () and first.redirects[0].target == Field("out")
+
+
+def test_if_joins_the_branches():
+    assert set(cwd("if a; then cd /etc; else cd /tmp; fi && cat x")) == {
+        PurePosixPath("/etc"),
+        PurePosixPath("/tmp"),
+    }
+    # With no else, not entering the branch is a possibility too.
+    assert set(cwd("if a; then cd /etc; fi && cat x")) == {PurePosixPath("/etc"), WS}
+
+
+def test_elif_runs_where_the_earlier_conditions_failed():
+    src = "if cd /a; then x; elif cd /b; then y; fi"
+    by_name = {c.node.name.value: c.cwd for c in commands(src) if c.node.name}
+    assert by_name["y"] == (PurePosixPath("/b"),)
+    assert by_name["x"] == (PurePosixPath("/a"),)
+
+
+def test_for_follows_known_words_one_by_one():
+    assert [argv("for f in a b; do rm $f; done", index=i) for i in (0, 1)] == [["rm", "a"], ["rm", "b"]]
+
+
+def test_a_later_pass_sees_what_an_earlier_one_assigned():
+    # x is / on the first pass and the home on the second: both deletions must be seen.
+    src = "x=/; for i in 1 2; do rm -rf $x; x=~; done"
+    assert [argv(src, index=i) for i in (1, 3)] == [["rm", "-rf", "/"], ["rm", "-rf", "/home/dev"]]
+
+
+def test_for_over_a_glob_makes_the_variable_unknown():
+    assert isinstance(argv('for f in *.py; do cat "$f"; done'), Unresolved)
+
+
+def test_while_reaches_a_fixed_point_over_the_state():
+    # The second pass runs `rm` where the first pass's `cd` left it.
+    assert set(cwd("while a; do rm x; cd /sub; done", index=1)) == {WS, PurePosixPath("/sub")}
+
+
+def test_while_that_never_settles_forgets_the_directory():
+    # Every pass goes one level deeper, so no fixed point exists.
+    assert isinstance(cwd("while a; do cd sub; done; ls"), Unknown)
+
+
+def test_break_leaves_with_the_state_it_was_in():
+    src = "while true; do cd /a; if x; then break; fi; cd /b; done; ls"
+    assert PurePosixPath("/a") in cwd(src)
+
+
+def test_continue_returns_to_the_top_with_its_state():
+    src = "while c; do rm x; cd /a; if y; then continue; fi; cd /b; done"
+    assert PurePosixPath("/a") in cwd(src, index=1)
+
+
+def test_loop_scratch_passes_leave_no_commands_behind():
+    names = [c.node.name.value for c in commands("while a; do b; done") if c.node.name]
+    assert names == ["a", "b"]
+
+
+def test_here_string_feeds_its_value_and_a_newline():
+    (cmd,) = commands("cat <<< ~/x", state())
+    assert cmd.redirects[0].target is None and cmd.redirects[0].data == "/home/dev/x\n"
+
+
+def test_process_substitution_is_a_pipe_and_its_commands_run():
+    resolved = commands("diff <(sort a) b")
+    assert [c.node.name.value for c in resolved] == ["sort", "diff"]
+    assert argv("diff <(sort a) b") == ["diff", "/dev/fd/63", "b"]

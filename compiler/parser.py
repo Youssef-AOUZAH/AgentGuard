@@ -36,8 +36,11 @@ from compiler.syntax import (
     AndOr,
     AndOrOp,
     Assignment,
+    BraceGroup,
     Command,
     Diag,
+    ForClause,
+    IfClause,
     LexError,
     ParseError,
     PartKind,
@@ -50,6 +53,7 @@ from compiler.syntax import (
     Subshell,
     Token,
     TokenKind,
+    WhileClause,
     Word,
     WordPart,
 )
@@ -68,19 +72,21 @@ _HEREDOC_REDIRECTS: dict[TokenKind, RedirectOp] = {
     TokenKind.DLESS: RedirectOp.HEREDOC,
     TokenKind.DLESSDASH: RedirectOp.HEREDOC_DASH,
 }
+# `<<< word`: the word, not a file, is the command's input.
+_FILE_REDIRECTS[TokenKind.TRIPLE_LESS] = RedirectOp.HERESTRING
 _REDIRECT_TOKENS = frozenset(_FILE_REDIRECTS) | frozenset(_HEREDOC_REDIRECTS)
 
 # A command substitution inside an opaque expansion: `$(` not followed by a second `(`, which would
 # be nested arithmetic, or a backquote. Matched against the inside of the expansion only, since
 # `$((` at the start of an arithmetic expansion is its own opening, not a substitution.
-_HIDDEN_SUBSTITUTION = re.compile(r"\$\((?!\()|`")
+_HIDDEN_SUBSTITUTION = re.compile(r"\$\((?!\()|`|[<>]\(")
+_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 # What each bash-only operator would have meant, for the message the agent sees.
 _BASH_ONLY_MEANING: dict[TokenKind, str] = {
     TokenKind.AND_GREAT: "`&>` sends both output streams to a file",
     TokenKind.AND_DGREAT: "`&>>` appends both output streams to a file",
     TokenKind.PIPE_AND: "`|&` pipes the error stream as well as the output",
-    TokenKind.TRIPLE_LESS: "`<<<` is a here-string",
     TokenKind.DSEMI_AND: "`;;&` is a case-statement terminator",
 }
 
@@ -90,15 +96,14 @@ _RESERVED_REFUSALS: dict[str, tuple[Diag, str]] = {
     **{
         word: (
             Diag.CONTROL_STRUCTURE,
-            f"`{word}` begins a control structure; loops and branches are not analysed, "
-            "because their effects are not a fixed set we can check before running",
+            f"`{word}` begins a control structure that is not analysed; `if`, `while`, `until` and `for` are",
         )
-        for word in ("if", "while", "until", "for", "case", "select")
+        for word in ("case", "select")
     },
-    "{": (
-        Diag.BRACE_GROUP,
-        "`{ ...; }` brace groups are not supported; a subshell `( ... )` is",
-    ),
+    **{
+        word: (Diag.UNEXPECTED_TOKEN, f"`{word}` is a reserved word outside the construct it belongs to")
+        for word in ("then", "elif", "else", "fi", "do", "done", "esac", "in", "}")
+    },
     "function": (
         Diag.FUNCTION_DEFINITION,
         "function definitions are not analysed, because they change what a name means for "
@@ -161,20 +166,31 @@ class _Parser:
         statements = self._statements(closing=TokenKind.EOF)
         return Script(statements=statements, src=self.src, pos=self.base)
 
-    def _statements(self, closing: TokenKind) -> tuple[Statement, ...]:
-        """complete_commands at the top level, compound_list inside a subshell.
+    def _statements(
+        self, closing: TokenKind | None = None, words: frozenset[str] = frozenset()
+    ) -> tuple[Statement, ...]:
+        """complete_commands at the top level, compound_list inside a compound command.
 
-        The two productions differ only in what ends them, end of input or `)`, so one loop
-        serves both. Each `and_or` is closed by `&`, `;`, a newline or the closing token.
+        The productions differ only in what ends them: end of input, `)`, or one of the reserved
+        `words` in command position (`}`, `then`, `do`, `fi`...), so one loop serves them all.
+        Each `and_or` is closed by `&`, `;`, a newline or the closing token.
         """
         out: list[Statement] = []
         while True:
             self._linebreak()
             tok = self._peek()
-            if tok.kind is closing:
+            if tok.kind is closing and closing is not None:
                 return tuple(out)
+            if words and tok.kind is TokenKind.WORD and tok.could_be_reserved and tok.word is not None:
+                if tok.word.value in words:
+                    return tuple(out)
             if tok.kind is TokenKind.EOF:
-                raise self._fail(Diag.UNEXPECTED_TOKEN, "a subshell `(` is never closed by `)`", tok)
+                what = (
+                    "a subshell `(` is never closed by `)`"
+                    if closing is TokenKind.RPAREN
+                    else (f"the command ends before {' or '.join(f'`{w}`' for w in sorted(words))}")
+                )
+                raise self._fail(Diag.UNEXPECTED_TOKEN, what, tok)
 
             and_or = self.and_or()
             tok = self._peek()
@@ -184,7 +200,7 @@ class _Parser:
                 self._advance()
             elif tok.kind is TokenKind.SEMI:
                 self._advance()
-            elif tok.kind not in (TokenKind.NEWLINE, closing):
+            elif tok.kind is not TokenKind.NEWLINE and (closing is None or tok.kind is not closing):
                 raise self._refuse_stray(tok)
             out.append(Statement(and_or=and_or, pos=and_or.pos, background=background))
 
@@ -232,6 +248,15 @@ class _Parser:
                 )
             return self.subshell()
         if tok.kind is TokenKind.WORD and tok.could_be_reserved:
+            word = tok.word.value if tok.word is not None else None
+            if word == "{":
+                return self.brace_group()
+            if word == "if":
+                return self.if_clause()
+            if word in ("while", "until"):
+                return self.while_clause()
+            if word == "for":
+                return self.for_clause()
             raise self._refuse_reserved(tok)
         if tok.kind in (TokenKind.WORD, TokenKind.IO_NUMBER) or tok.kind in _REDIRECT_TOKENS:
             return self.simple_command()
@@ -252,6 +277,143 @@ class _Parser:
         while self._starts_redirect(self._peek()):
             redirects.append(self.io_redirect())
         return Subshell(body=body, pos=self._pos(open_tok), redirects=tuple(redirects))
+
+    # ---- compound commands. Each body is a compound_list ended by a reserved word, and the
+    # command may be followed by a redirect_list that applies to the whole of it.
+
+    def _enter(self, tok: Token) -> None:
+        if self.depth + self.subshells >= MAX_NESTING_DEPTH:
+            raise self._fail(Diag.NESTING_TOO_DEEP, "compound commands are nested too deeply", tok)
+        self.subshells += 1
+
+    def _body(self, *words: str) -> tuple[Statement, ...]:
+        """A non-empty compound_list ended by one of `words`, which is left unconsumed."""
+        start = self._peek()
+        body = self._statements(words=frozenset(words))
+        if not body:
+            raise self._fail(Diag.UNEXPECTED_TOKEN, f"an empty list before `{self._peek().raw}`", start)
+        return body
+
+    def _expect(self, word: str) -> Token:
+        tok = self._peek()
+        if not self._is_reserved(tok, word):
+            raise self._fail(Diag.UNEXPECTED_TOKEN, f"expected `{word}`, found `{tok.raw}`", tok)
+        return self._advance()
+
+    def _redirect_list(self) -> tuple[Redirect, ...]:
+        redirects: list[Redirect] = []
+        while self._starts_redirect(self._peek()):
+            redirects.append(self.io_redirect())
+        return tuple(redirects)
+
+    def brace_group(self) -> BraceGroup:
+        """brace_group : Lbrace compound_list Rbrace"""
+        open_tok = self._advance()
+        self._enter(open_tok)
+        body = self._body("}")
+        self._expect("}")
+        self.subshells -= 1
+        return BraceGroup(body=body, pos=self._pos(open_tok), redirects=self._redirect_list())
+
+    def if_clause(self) -> IfClause:
+        """if_clause : If compound_list Then compound_list else_part Fi | ... Fi
+        else_part : Elif compound_list Then compound_list [else_part] | Else compound_list"""
+        open_tok = self._advance()
+        self._enter(open_tok)
+        branches = []
+        else_body = None
+        while True:
+            condition = self._body("then")
+            self._expect("then")
+            body = self._body("elif", "else", "fi")
+            branches.append((condition, body))
+            tok = self._advance()
+            word = tok.word.value if tok.word is not None else ""
+            if word == "elif":
+                continue
+            if word == "else":
+                else_body = self._body("fi")
+                self._expect("fi")
+            break
+        self.subshells -= 1
+        return IfClause(
+            branches=tuple(branches),
+            pos=self._pos(open_tok),
+            else_body=else_body,
+            redirects=self._redirect_list(),
+        )
+
+    def while_clause(self) -> WhileClause:
+        """while_clause : While compound_list do_group ; until_clause : Until compound_list do_group"""
+        open_tok = self._advance()
+        self._enter(open_tok)
+        condition = self._body("do")
+        body = self._do_group()
+        self.subshells -= 1
+        return WhileClause(
+            condition=condition,
+            body=body,
+            pos=self._pos(open_tok),
+            until=open_tok.word is not None and open_tok.word.value == "until",
+            redirects=self._redirect_list(),
+        )
+
+    def _do_group(self) -> tuple[Statement, ...]:
+        """do_group : Do compound_list Done"""
+        self._expect("do")
+        body = self._body("done")
+        self._expect("done")
+        return body
+
+    def for_clause(self) -> ForClause:
+        """for_clause : For name do_group | For name sequential_sep do_group
+        | For name linebreak in sequential_sep do_group
+        | For name linebreak in wordlist sequential_sep do_group"""
+        open_tok = self._advance()
+        name_tok = self._peek()
+        if name_tok.kind is TokenKind.LPAREN:
+            raise self._fail(
+                Diag.CONTROL_STRUCTURE, "the arithmetic `for ((...))` loop is not analysed", name_tok
+            )
+        name = name_tok.word.value if name_tok.kind is TokenKind.WORD and name_tok.word is not None else None
+        if (
+            name is None
+            or not _NAME.fullmatch(name)
+            or not all(
+                p.kind is PartKind.LITERAL
+                for p in name_tok.word.parts  # type: ignore[union-attr]
+            )
+        ):
+            raise self._fail(
+                Diag.UNSUPPORTED_CONSTRUCT, f"`for` needs a variable name, found `{name_tok.raw}`", name_tok
+            )
+        self._advance()
+        self._enter(open_tok)
+        items: tuple[Word, ...] | None = None
+        self._linebreak()
+        if self._is_reserved(self._peek(), "in"):
+            self._advance()
+            words: list[Word] = []
+            while self._peek().kind is TokenKind.WORD:
+                words.append(self._word(self._advance()))
+            items = tuple(words)
+            self._sequential_sep()
+        elif self._peek().kind is TokenKind.SEMI:
+            self._sequential_sep()
+        body = self._do_group()
+        self.subshells -= 1
+        return ForClause(
+            name=name, items=items, body=body, pos=self._pos(open_tok), redirects=self._redirect_list()
+        )
+
+    def _sequential_sep(self) -> None:
+        """sequential_sep : ';' linebreak | newline_list"""
+        tok = self._peek()
+        if tok.kind is TokenKind.SEMI:
+            self._advance()
+        elif tok.kind is not TokenKind.NEWLINE:
+            raise self._fail(Diag.UNEXPECTED_TOKEN, f"expected `;` or a newline, found `{tok.raw}`", tok)
+        self._linebreak()
 
     def simple_command(self) -> SimpleCommand:
         """simple_command : cmd_prefix cmd_word cmd_suffix | cmd_prefix cmd_word | cmd_prefix
@@ -285,6 +447,14 @@ class _Parser:
         # it anyway: no real command is called `if`, and bash itself then fails on the `then`.
         tok = self._peek()
         if tok.kind is TokenKind.WORD:
+            if tok.could_be_reserved and (assignments or redirects) and tok.word is not None:
+                if tok.word.value in ("{", "if", "while", "until", "for"):
+                    raise self._fail(
+                        Diag.CONTROL_STRUCTURE,
+                        f"`{tok.word.value}` after an assignment or a redirection would be a command "
+                        "of that name to POSIX, and a compound command to nobody's intent",
+                        tok,
+                    )
             if tok.could_be_reserved:
                 raise self._refuse_reserved(tok)
             words.append(self._word(self._advance()))
@@ -426,7 +596,7 @@ class _Parser:
             cursor = offset + len(part.raw)
             part_pos = pos + offset
 
-            if part.kind is PartKind.CMD_SUBST:
+            if part.kind in (PartKind.CMD_SUBST, PartKind.PROC_SUBST):
                 inner = part.raw[2:-1]
                 part = dataclasses.replace(part, script=self._parse_nested(inner, part_pos + 2))
             elif part.kind is PartKind.DQUOTED and part.parts:
