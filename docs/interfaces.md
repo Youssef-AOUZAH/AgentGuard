@@ -1,6 +1,6 @@
 # Where our pieces meet
 
-The README says who owns what. This file says how the owned pieces connect: for every point where one member's code hands something to the other member's code, what the thing is, which file declares it, who may change that declaration, and what goes wrong if we get it wrong.
+This file says how our pieces connect: for every point where one member's code hands something to the other member's code, what the thing is, which file declares it, who may change that declaration, and what goes wrong if we get it wrong.
 
 The purpose is that neither of us has to read the other's implementation to use it. If you find yourself opening the other person's module to work out what it returns, that is a bug in this document, and fixing this document is the right response.
 

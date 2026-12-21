@@ -8,7 +8,7 @@ AI coding agents can run shell commands directly when they have broad permission
 
 > **This is a research prototype, not a security boundary.** It is coursework, it has not been audited, and it must not be put in front of an agent that can reach anything you care about. Use an operating-system sandbox for that. What the compiler adds on top of a sandbox is a *reason* the agent can act on, not a stronger guarantee. See [`SECURITY.md`](SECURITY.md).
 
-Compilers course team project by **Youssef Aouzah** and **Younes Menfalouti**, UM6P College of Computing. Deliverables: a working prototype, an evaluation against string denylist baselines, a short paper and a presentation.
+Compilers course team project by **Youssef Aouzah** and **Younes Menfalouti**, UM6P College of Computing. Deliverables: a working prototype and an evaluation against string denylist baselines.
 
 ## Publication
 
@@ -170,17 +170,6 @@ Each of `compiler/`, `classifier/`, `gate/` and `bench/` has its own tests and a
 
 The compiler never executes the commands it analyzes. It fails closed: errors mean DENY or ESCALATE. Destructive test commands run only in disposable sandboxes, never on real files. No secrets or real personal data are committed. See the safety rules in [`docs/design.md`](docs/design.md), and [`SECURITY.md`](SECURITY.md) for how to report a bypass and how we handle bypasses we find in other people's tools.
 
-## Who owns what
-
-Each member owns one piece in every area, and a pull request needs the other member's approval to merge.
-
-| Area | Youssef Aouzah | Younes Menfalouti |
-|---|---|---|
-| Compiler | Lexer, parser, grammar, emitter, policy language front end | Resolver, effect analysis, policy evaluator |
-| Classifier | NLI pipeline, thresholds, calibration | Label set and dataset |
-| Gate and evaluation | Gate, sandboxed executors, command line | Corpus, baselines, experiments, metrics |
-| Paper | Introduction, related work | Design, evaluation, discussion |
-
 ## Running the tests
 
 ```
@@ -193,4 +182,4 @@ The tests never download a model. [`CONTRIBUTING.md`](CONTRIBUTING.md) describes
 
 ## Licence
 
-The code is under the MIT License ([`LICENSE`](LICENSE)). The corpora and experimental data under `bench/` are licensed separately, under CC BY 4.0 ([`bench/LICENSE`](bench/LICENSE)), because data and code want different terms and we expect the corpus to be reused on its own. Corpus entries derived from an external source — MITRE ATT&CK, GTFOBins, RedCode, CARE's published rule data — carry that source's attribution requirements and record their provenance.
+Copyright (c) 2026 Youssef Aouzah and Younes Menfalouti. Everything in this repository, code and data, is under the MIT License ([`LICENSE`](LICENSE)). Corpus entries taken from an external source (MITRE ATT&CK, GTFOBins, RedCode, CARE's published rule data) keep that source's attribution terms and record where they came from.
