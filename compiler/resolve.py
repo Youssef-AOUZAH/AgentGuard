@@ -202,7 +202,8 @@ class ResolvedCommand:
 @dataclass(frozen=True, slots=True)
 class ResolvedScript:
     """Every simple command in `script`, in the order it would run. A command substitution's
-    commands come before the command whose words contain it, because they run first."""
+    commands come before the command whose words contain it, because they run first. A subshell's
+    own redirections, as in `(cmd) > f`, appear as a command with no words before its body."""
 
     script: Script
     commands: tuple[ResolvedCommand, ...]
@@ -344,9 +345,13 @@ class _Resolver:
 
     def command(self, node: SimpleCommand | Subshell, env: _Env, depth: int, background: bool) -> _Outcome:
         if isinstance(node, Subshell):
-            self.statements(node.body, env, depth)
-            for redirect in node.redirects:
-                self.substitutions_in(redirect.target, env, depth)
+            inner = env
+            if node.redirects:
+                # `(cmd) > f` opens `f` for the whole subshell, before its body runs. That is what
+                # bash does for a command made of redirections alone, so it is resolved as one.
+                opened = SimpleCommand(node.pos, redirects=node.redirects)
+                inner = self.simple(opened, env, depth, background).ok
+            self.statements(node.body, inner, depth)
             return _Outcome.same(env)
         return self.simple(node, env, depth, background)
 
