@@ -16,13 +16,17 @@ from compiler.parser import parse, parse_source
 from compiler.syntax import (
     MAX_NESTING_DEPTH,
     AndOrOp,
+    BraceGroup,
     Diag,
+    ForClause,
+    IfClause,
     LexError,
     ParseError,
     PartKind,
     RedirectOp,
     SimpleCommand,
     Subshell,
+    WhileClause,
     simple_commands,
     walk,
 )
@@ -142,15 +146,31 @@ def test_non_name_before_equals_as_argument_is_fine():
 # --------------------------------------------------------------------------- rule 1: reserved words
 
 
-@pytest.mark.parametrize("word", ["if", "while", "until", "for", "case", "select"])
+@pytest.mark.parametrize("word", ["case", "select"])
 def test_control_structures_are_refused_by_name(word):
     assert refused(f"{word} x") is Diag.CONTROL_STRUCTURE
 
 
 @pytest.mark.parametrize(
+    "src",
+    ["if x", "if x; then y", "if x; then y; else z", "while x; do y", "for x in a; do y", "{ ls", "{ ls }"],
+)
+def test_an_unclosed_compound_command_is_refused(src):
+    assert refused(src) is Diag.UNEXPECTED_TOKEN
+
+
+@pytest.mark.parametrize("src", ["if then x; fi", "while; do x; done", "{ }", "if x; then fi"])
+def test_an_empty_list_in_a_compound_command_is_refused(src):
+    assert refused(src) is Diag.UNEXPECTED_TOKEN
+
+
+def test_arithmetic_for_is_refused_by_name():
+    assert refused("for ((i=0; i<3; i++)); do ls; done") is Diag.CONTROL_STRUCTURE
+
+
+@pytest.mark.parametrize(
     ("src", "code"),
     [
-        ("{ ls; }", Diag.BRACE_GROUP),
         ("function f", Diag.FUNCTION_DEFINITION),
         ("f() { ls; }", Diag.FUNCTION_DEFINITION),
         ("[[ -f x ]]", Diag.BASH_CONDITIONAL),
@@ -324,12 +344,12 @@ def test_nested_substitution_positions_are_absolute():
 
 
 def test_substitution_whose_inside_does_not_parse_denies_the_command():
-    assert refused("echo $(if true; then ls; fi)") is Diag.CONTROL_STRUCTURE
+    assert refused("echo $(case x in esac)") is Diag.CONTROL_STRUCTURE
 
 
 def test_substitution_whose_inside_does_not_lex_is_a_parse_error():
     # The outer lexer only scans for the closing `)`; the inside fails when lexed for real.
-    assert refused("echo $(cat <(ls))") is Diag.PROCESS_SUBSTITUTION
+    assert refused("echo $(cat `ls`)") is Diag.BACKQUOTE_SUBSTITUTION
 
 
 @pytest.mark.parametrize(
@@ -355,7 +375,7 @@ def test_empty_substitution_is_accepted():
 # --------------------------------------------------------------------------- bash-only and stray tokens
 
 
-@pytest.mark.parametrize("src", ["ls &>f", "ls &>>f", "ls |& cat", "cat <<<x", "ls ;;& ls"])
+@pytest.mark.parametrize("src", ["ls &>f", "ls &>>f", "ls |& cat", "ls ;;& ls"])
 def test_bash_only_operators_are_refused_by_name(src):
     assert refused(src) is Diag.BASH_ONLY_OPERATOR
 
@@ -367,7 +387,7 @@ def test_stray_operators_are_refused(src):
 
 def test_error_position_points_at_the_offending_token():
     with pytest.raises(ParseError) as excinfo:
-        parse_source("ls; echo ok && while x")
+        parse_source("ls; echo ok && case x")
     assert excinfo.value.pos == len("ls; echo ok && ")
 
 
@@ -469,10 +489,33 @@ _DIFFERENTIAL_CORPUS = [
     "x=",
     "( (ls) )",
     "if true; then ls; fi",
+    "if a; then b; elif c; then d; else e; fi > f",
+    "if a\nthen b\nfi",
     "while x; do y; done",
+    "until x; do y & done",
     "for i in a b; do echo $i; done",
+    "for i; do echo $i; done",
+    "for i do echo $i; done",
+    "for i in; do echo; done",
+    "for i in a do; do echo $i; done",
+    "for ((i=0;i<2;i++)); do echo; done",
     "case x in a) ls;; esac",
     "{ ls; }",
+    "{ ls; } 2>&1 | cat",
+    "{ ls }",
+    "{ ls",
+    "{ }",
+    "if x; then fi",
+    "if x; fi",
+    "while x; done",
+    "for 1 in a; do b; done",
+    "for x in a b do echo; done",
+    "cat <<<x",
+    'cat <<< "a $b"',
+    "diff <(a) <(b)",
+    "cat < <(ls)",
+    "echo a<(true)b",
+    "A=1 if x; then y; fi",
     "f() { ls; }",
     "[[ -f x ]]",
     "((x = 1))",
@@ -498,7 +541,6 @@ _DIFFERENTIAL_CORPUS = [
 # parse something the grammar meant to accept.
 _DELIBERATE_REFUSALS = {
     Diag.CONTROL_STRUCTURE,
-    Diag.BRACE_GROUP,
     Diag.FUNCTION_DEFINITION,
     Diag.BASH_CONDITIONAL,
     Diag.ARITHMETIC_COMMAND,
@@ -545,3 +587,67 @@ def test_agrees_with_bash_n(src):
         assert bash_ok, f"we accept {src!r} but bash -n rejects it"
     elif bash_ok:
         assert code in _DELIBERATE_REFUSALS, f"bash accepts {src!r} but we refuse it with {code}"
+
+
+# --------------------------------------------------------------------------- compound commands
+
+
+def test_brace_group_holds_its_list_and_redirections():
+    (statement,) = parse_source("{ cd /tmp; ls; } > out").statements
+    group = statement.and_or.first.commands[0]
+    assert isinstance(group, BraceGroup)
+    assert [c.name.value for c in simple_commands(group)] == ["cd", "ls"]
+    assert [r.target.value for r in group.redirects] == ["out"]
+
+
+def test_if_clause_keeps_each_branch():
+    node = parse_source("if a; then b; elif c; then d; else e; fi").statements[0].and_or.first.commands[0]
+    assert isinstance(node, IfClause)
+    names = [
+        [[c.name.value for st in statements for c in simple_commands(st)] for statements in branch]
+        for branch in node.branches
+    ]
+    assert names == [[["a"], ["b"]], [["c"], ["d"]]]
+    assert [c.name.value for s in node.else_body for c in simple_commands(s)] == ["e"]
+
+
+def test_while_and_until():
+    loop = parse_source("until a; do b; done").statements[0].and_or.first.commands[0]
+    assert isinstance(loop, WhileClause) and loop.until
+
+
+@pytest.mark.parametrize(
+    ("src", "items"),
+    [
+        ("for x in a b; do y; done", ["a", "b"]),
+        ("for x in; do y; done", []),
+        ("for x; do y; done", None),
+        ("for x do y; done", None),
+        ("for x in do done; do y; done", ["do", "done"]),
+    ],
+)
+def test_for_clause_items(src, items):
+    loop = parse_source(src).statements[0].and_or.first.commands[0]
+    assert isinstance(loop, ForClause) and loop.name == "x"
+    assert (None if loop.items is None else [w.value for w in loop.items]) == items
+
+
+def test_reserved_words_close_a_list_only_in_command_position():
+    # `}` as an argument does not close the group: bash needs the `;`.
+    assert refused("{ echo } }") is Diag.UNEXPECTED_TOKEN
+    assert values(only_command("echo }")) == ["echo", "}"]
+
+
+def test_here_string_is_a_redirection_of_its_word():
+    (redirect,) = only_command("cat <<< 'a b'").redirects
+    assert redirect.op is RedirectOp.HERESTRING and redirect.target.value == "a b"
+
+
+def test_process_substitution_is_parsed_like_a_command_substitution():
+    part = only_command("diff <(sort a) b").words[1].parts[0]
+    assert part.kind is PartKind.PROC_SUBST
+    assert [c.name.value for c in simple_commands(part.script)] == ["sort"]
+
+
+def test_compound_commands_nest_only_so_deep():
+    assert refused("{ " * 20 + "ls" + "; }" * 20) is Diag.NESTING_TOO_DEEP

