@@ -64,7 +64,20 @@ from compiler.policy_syntax import (
     VariableIn,
     ZoneIs,
 )
-from compiler.syntax import Node, PartKind, Script, SimpleCommand, Statement, Subshell, Word, walk
+from compiler.syntax import (
+    BraceGroup,
+    ForClause,
+    IfClause,
+    Node,
+    PartKind,
+    Script,
+    SimpleCommand,
+    Statement,
+    Subshell,
+    WhileClause,
+    Word,
+    walk,
+)
 from compiler.types import (
     PATH_KINDS,
     Bounded,
@@ -458,6 +471,10 @@ class _Evaluator:
         for kind, target, denied_zone, denied_list in self.denied:
             if kind is not effect.kind:
                 continue
+            if kind is EffectKind.UNKNOWN:
+                # A program we do not know was escalated, not judged: running it again is for
+                # R10 to escalate again, not a retry of something the policy refused.
+                continue
             if by is RepeatBy.ZONE and denied_list is not None:
                 patterns = [bind(p, self.state) for p in self.policy.list_items(ListRef(denied_list, 0))]
                 best = max(best, _target_in(effect, patterns))  # type: ignore[arg-type]
@@ -548,7 +565,7 @@ def _nodes(script: Script) -> Iterator[Node]:
         yield node
         for word in _words(node):
             for part in _parts(word.parts):
-                if part.kind is PartKind.CMD_SUBST and part.script is not None:
+                if part.kind in (PartKind.CMD_SUBST, PartKind.PROC_SUBST) and part.script is not None:
                     yield from _nodes(part.script)
 
 
@@ -557,8 +574,10 @@ def _words(node: Node) -> Iterator[Word]:
         yield from node.words
         yield from (a.value for a in node.assignments)
         yield from (r.target for r in node.redirects if r.target is not None)
-    elif isinstance(node, Subshell):
+    elif isinstance(node, (Subshell, BraceGroup, IfClause, WhileClause, ForClause)):
         yield from (r.target for r in node.redirects if r.target is not None)
+        if isinstance(node, ForClause) and node.items is not None:
+            yield from node.items
 
 
 def _parts(parts):
@@ -582,7 +601,7 @@ def _substitution_depth(script: Script) -> int:
     for node in _nodes(script):
         for word in _words(node):
             for part in _parts(word.parts):
-                if part.kind is PartKind.CMD_SUBST:
+                if part.kind in (PartKind.CMD_SUBST, PartKind.PROC_SUBST):
                     depth = max(depth, part.depth or 1)
     return depth
 

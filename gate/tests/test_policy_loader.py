@@ -120,7 +120,7 @@ def test_escalate_is_compared_before_the_gate_refuses_it():
 
 
 def test_an_unparseable_command_is_r1():
-    assert check_expects(_parsed(wrap('expect deny R1 "if true; then :; fi"')), STATE) == []
+    assert check_expects(_parsed(wrap('expect deny R1 "case x in esac"')), STATE) == []
 
 
 # --------------------------------------------------------------------------- sequences
