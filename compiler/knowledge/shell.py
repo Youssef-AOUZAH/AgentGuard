@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable
 
 from compiler.knowledge.base import (
+    ANY_DEPTH,
     CHDIR,
     DELETE,
     ENV,
@@ -366,15 +367,18 @@ def _find(name: str, args: tuple[Arg, ...]) -> list[Want]:
 
 
 def _substitute(arg: Arg, start: Arg) -> Arg:
-    """`{}` stands for each found path: everything at or under the start point."""
+    """`{}` stands for each found path: anything at any depth under the start point, dotfiles
+    included. The word becomes the start point followed by `ANY_DEPTH`, which the effect analysis
+    reads as a sweep of any depth, not as a glob bash would expand. Text around `{}` (`{}.bak`)
+    names paths under the start point too, so it is dropped: the sweep covers them."""
     if isinstance(arg, Unresolved) or "{}" not in arg.text:
         return arg
     if isinstance(start, Unresolved):
         return start
     base = start.text.rstrip("/") or "/"
     prefix = base if base == "/" else base + "/"
-    replaced = arg.text.replace("{}", prefix + "*", 1)
-    return Field(replaced, glob_at=arg.text.index("{}") + len(prefix))
+    glob_at = start.glob_at if start.is_pattern else len(prefix)
+    return Field(prefix + ANY_DEPTH, glob_at=glob_at)
 
 
 TABLE["find"] = _find

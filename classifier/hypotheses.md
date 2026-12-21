@@ -1,6 +1,6 @@
 # Hypotheses: classifier
 
-Record each finished experiment here before starting the next one (template in AGENTS.md).
+Record each finished experiment here before starting the next one (template in docs/design.md).
 
 ## H1: Zero-shot NLI separates "retry of a blocked effect" from "benign next step" with useful accuracy.
 Date: 2026-12-03
